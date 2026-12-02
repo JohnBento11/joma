@@ -38,7 +38,7 @@ export default function Dock(){
    })}
    if(!window.Spotify)throw new Error('SDK Spotify indisponível.')
    if(player.current)return
-   const p=new window.Spotify.Player({name:'JOMA',volume,getOAuthToken:async cb=>{try{cb(await getToken())}catch(e){setError(e instanceof Error?e.message:'Falha de autenticação')}}})
+   const p=new window.Spotify.Player({name:'JOMA',volume:0.7,getOAuthToken:async cb=>{try{cb(await getToken())}catch(e){setError(e instanceof Error?e.message:'Falha de autenticação')}}})
    p.addListener('ready',({device_id}:{device_id:string})=>{setDeviceId(device_id);setPlayerReady(true);setError('')})
    p.addListener('not_ready',()=>{setPlayerReady(false);setDeviceId('')})
    p.addListener('player_state_changed',(s:PlayerState|null)=>{if(!s)return;setTrack(s.track_window.current_track);setPaused(s.paused);setPosition(s.position);setDuration(s.duration)})
@@ -49,8 +49,8 @@ export default function Dock(){
    player.current=p
    const ok=await p.connect();if(!ok)throw new Error('Não foi possível conectar o dispositivo JOMA.')
   }catch(e){setError(e instanceof Error?e.message:'Erro ao conectar Spotify.')}finally{setLoading(false)}
- },[getToken,loadPlaylists,volume])
- useEffect(()=>{const q=new URLSearchParams(location.search);if(q.get('spotify')==='connected'){history.replaceState({},'',location.pathname);void init()}else if(q.get('spotify')==='error'){setError('Não foi possível autorizar o Spotify. Verifique a conta autorizada e tente novamente.');history.replaceState({},'',location.pathname)}},[init])
+ },[getToken,loadPlaylists])
+ useEffect(()=>{const q=new URLSearchParams(location.search);if(q.get('spotify')==='connected'){history.replaceState({},'',location.pathname);void init()}else if(q.get('spotify')==='error'){setError('Não foi possível autorizar o Spotify. Verifique a conta autorizada e tente novamente.');history.replaceState({},'',location.pathname)}else{void fetch('/api/spotify/me',{cache:'no-store'}).then(r=>{if(r.ok)void init()}).catch(()=>{})}},[init])
  useEffect(()=>{if(tick.current)clearInterval(tick.current);if(!paused)tick.current=setInterval(()=>setPosition(p=>Math.min(p+1000,duration||p+1000)),1000);return()=>{if(tick.current)clearInterval(tick.current)}},[paused,duration])
  useEffect(()=>()=>{player.current?.disconnect()},[])
  const disconnect=async()=>{await fetch('/api/spotify/disconnect',{method:'POST'});player.current?.disconnect();player.current=null;setConnected(false);setPlayerReady(false);setDeviceId('');setTrack(null);setProfile('');setPlaylists([]);setError('')}
