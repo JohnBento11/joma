@@ -1,0 +1,45 @@
+import {Check} from 'lucide-react'
+import {updateTicket,addCheck,toggleCheck} from '@/lib/ticket-actions'
+import {type Ticket,type Person,STATUS,PRIO,PRIO_COLOR,CLOSED,fmt,ago,daysTo,tz} from '@/lib/tickets'
+export const inp='w-full rounded-lg border border-line bg-surface2 px-3 py-2 text-sm outline-none focus:border-muted'
+export const F=({l,children}:{l:string;children:React.ReactNode})=><label className="grid gap-1 text-xs text-muted">{l}{children}</label>
+const Info=({l,v}:{l:string;v?:string|number|null})=>v?<div><dt className="text-xs text-muted">{l}</dt><dd className="whitespace-pre-line text-sm">{v}</dd></div>:null
+const pretty=(s:string|null)=>(s??'').split(' → ').map(x=>STATUS[x]??PRIO[x]??x).join(' → ')
+export default function TicketCard({t,today,names,people}:{t:Ticket;today:string;names:Record<string,string>;people:Person[]}){
+  const open=!CLOSED.includes(t.status)
+  const late=open&&!!t.due_date&&t.due_date<today
+  const rel=t.due_date?(()=>{const d=daysTo(t.due_date,today);return d<0?`${-d} d de atraso`:d===0?'vence hoje':d===1?'vence amanhã':`em ${d} d`})():''
+  const done=t.checklist.filter(c=>c.done).length
+  const ev=[...t.events].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,8)
+  return <details className="rounded-xl border border-line bg-surface">
+    <summary className="flex cursor-pointer list-none flex-col gap-2 p-4 [&::-webkit-details-marker]:hidden">
+      <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">#{t.number}</span><span className="font-medium">{t.title}</span>
+        <span className={`rounded-md px-2 py-0.5 text-xs ${PRIO_COLOR[t.priority]}`}>{PRIO[t.priority]}</span>
+        <span className="rounded-md bg-surface2 px-2 py-0.5 text-xs">{STATUS[t.status]}</span>
+        {late&&<span className="rounded-md bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Atrasado</span>}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        {t.requester_name&&<span>Solicitante: {t.requester_name}</span>}<span>Abertura {fmt(t.opened_at.slice(0,10))}</span>
+        {t.due_date&&<span className={late?'text-red-400':''}>Prazo {fmt(t.due_date)} ({rel})</span>}
+        <span>Responsável: {names[t.assignee_id??'']??'—'}</span>{open&&<span>Sem atualização há {ago(t.updated_at)}</span>}</div>
+      {t.attention&&<p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t.attention}</p>}
+      {t.next_action&&<p className="text-xs text-muted">Próxima ação: {t.next_action}</p>}
+    </summary>
+    <div className="grid gap-6 border-t border-line p-4 lg:grid-cols-3">
+      <div className="space-y-3"><dl className="space-y-3"><Info l="Descrição" v={t.description}/><Info l="Impacto no colaborador" v={t.impact}/><Info l="Dependências" v={t.dependencies}/><Info l="Equipamento" v={t.equipment}/><Info l="Departamento" v={t.department}/><Info l="Categoria" v={t.category}/><Info l="Observações" v={t.notes}/>
+        <Info l="Tempo" v={t.est_minutes||t.spent_minutes?`estimado ${t.est_minutes??'—'} min · usado ${t.spent_minutes??'—'} min`:null}/></dl></div>
+      <div className="space-y-4">
+        <div><h3 className="mb-1 text-sm font-semibold">Checklist {t.checklist.length>0&&<span className="font-normal text-muted">({done}/{t.checklist.length})</span>}</h3>
+          <ul>{t.checklist.map(c=><li key={c.id}><form action={toggleCheck.bind(null,c.id,!c.done)}><button className="flex w-full items-center gap-2 py-1.5 text-left text-sm"><span className={`grid size-5 shrink-0 place-items-center rounded border ${c.done?'border-accent bg-accent text-bg':'border-muted'}`}>{c.done&&<Check size={12}/>}</span><span className={c.done?'text-muted line-through':''}>{c.text}</span></button></form></li>)}</ul>
+          <form action={addCheck.bind(null,t.id)} className="mt-2 flex gap-2"><input name="text" required placeholder="Novo item" className={inp}/><button className="rounded-lg border border-line px-3 text-sm">Adicionar</button></form></div>
+        <div><h3 className="mb-1 text-sm font-semibold">Histórico</h3><ul className="space-y-1 text-xs text-muted">{ev.map(e=><li key={e.id}>{new Date(e.created_at).toLocaleString('pt-BR',{timeZone:tz,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · {e.kind}{e.detail&&e.kind!=='criado'?`: ${pretty(e.detail)}`:''}{e.user_id&&names[e.user_id]?` (${names[e.user_id]})`:''}</li>)}</ul></div></div>
+      <form action={updateTicket.bind(null,t.id)} className="grid content-start gap-2"><h3 className="text-sm font-semibold">Atualizar</h3>
+        <F l="Status"><select name="status" defaultValue={t.status} className={inp}>{Object.entries(STATUS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>
+        <F l="Prioridade"><select name="priority" defaultValue={t.priority} className={inp}>{Object.entries(PRIO).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>
+        <F l="Prazo"><input type="date" name="due_date" defaultValue={t.due_date??''} className={inp}/></F>
+        <F l="Responsável"><select name="assignee_id" defaultValue={t.assignee_id??''} className={inp}><option value="">Ninguém</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></F>
+        <F l="Atenção especial (aparece na listagem)"><input name="attention" defaultValue={t.attention??''} className={inp}/></F>
+        <F l="Próxima ação"><input name="next_action" defaultValue={t.next_action??''} className={inp}/></F>
+        <F l="Tempo usado (min)"><input type="number" min="0" name="spent_minutes" defaultValue={t.spent_minutes??''} className={inp}/></F>
+        <button className="rounded-lg bg-accent py-2 text-sm font-semibold text-bg active:scale-[.98]">Salvar alterações</button></form>
+    </div></details>
+}
