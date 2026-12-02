@@ -1,3 +1,59 @@
-{"name":"joma","private":true,"version":"0.1.0","scripts":{"dev":"next dev","build":"next build","start":"next start"},
-"dependencies":{"@supabase/ssr":"^0.5.2","@supabase/supabase-js":"^2.46.0","lucide-react":"^0.460.0","motion":"^11.11.0","next":"^15.0.3","react":"^19.0.0","react-dom":"^19.0.0"},
-"devDependencies":{"@types/node":"^22","@types/react":"^19","@types/react-dom":"^19","autoprefixer":"^10.4.20","postcss":"^8.4.49","tailwindcss":"^3.4.15","typescript":"^5.6"}}
+{
+  "name": "joma",
+  "private": true,
+  "version": "0.1.0",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "desktop:dev": "electron .",
+    "desktop:dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.5.2",
+    "@supabase/supabase-js": "^2.46.0",
+    "lucide-react": "^0.460.0",
+    "motion": "^11.11.0",
+    "next": "^15.0.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "autoprefixer": "^10.4.20",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.6"
+  },
+  "build": {
+    "appId": "com.joma.desktop",
+    "productName": "JOMA",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "JOMA"
+    }
+  }
+}
