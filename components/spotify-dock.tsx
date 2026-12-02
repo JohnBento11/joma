@@ -3,7 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import type {FormEvent} from 'react'
 import {Music2,ChevronDown,ChevronUp,Play,Pause,SkipBack,SkipForward,Volume2,VolumeX,LogOut,Loader2,Search,Disc3} from 'lucide-react'
 
-type SpotifyTrack={name:string;artists:{name:string}[];album:{images:{url:string}[];name:string};duration_ms:number;uri:string}
+type SpotifyTrack={name:string;artists:{name:string}[];album:{images:{url:string}[];name:string}|null;duration_ms:number;uri:string}
 type PlayerState={paused:boolean;position:number;duration:number;track_window:{current_track:SpotifyTrack|null}}
 type SpotifyPlayer={
  addListener:(event:string,cb:(data:any)=>void)=>boolean
@@ -14,7 +14,7 @@ type SpotifyPlayer={
 }
 declare global {interface Window {Spotify?:{Player:new(options:{name:string;getOAuthToken:(cb:(token:string)=>void)=>void;volume:number})=>SpotifyPlayer};onSpotifyWebPlaybackSDKReady?:()=>void}}
 type Playlist={id:string;name:string;uri:string;images:{url:string}[];tracks:{total:number}}
-type SearchTrack={id:string;name:string;uri:string;artists:{name:string}[];album:{name:string;images:{url:string}[]}}
+type SearchTrack={id:string;name:string;uri:string;artists:{name:string}[];album:{name:string;images:{url:string}[]}|null}
 type SearchPlaylist=Playlist
 
 export default function Dock(){
@@ -72,7 +72,7 @@ export default function Dock(){
   {showLists&&connected&&<div className="max-h-64 overflow-y-auto border-t border-line p-3"><div className="mb-2 flex items-center gap-2 text-xs font-semibold"><Search size={14}/>Suas playlists</div>{playlists.length?playlists.map(p=><button key={p.id} onClick={()=>void playUri(p.uri)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface2">{p.images?.[0]?.url?<img src={p.images[0].url} alt="" className="h-9 w-9 rounded object-cover"/>:<div className="h-9 w-9 rounded bg-surface2"/>}<span className="min-w-0 flex-1 truncate text-sm">{p.name}<span className="block text-xs text-muted">{p.tracks?.total ?? 0} faixas</span></span><Play size={14}/></button>):<p className="text-xs text-muted">Nenhuma playlist encontrada.</p>}</div>}
   {connected&&open&&<div className="border-t border-line px-3 py-2">
    {!playerReady?<div className="flex items-center gap-2 py-2 text-xs text-muted"><Loader2 size={14} className="animate-spin"/>Conectando dispositivo JOMA…</div>:<div className="flex flex-wrap items-center gap-3">
-    {track?.album.images?.[0]?.url?<img src={track.album.images[0].url} alt="" className="h-11 w-11 rounded-md object-cover"/>:<div className="grid h-11 w-11 place-items-center rounded-md bg-surface2"><Music2 size={18}/></div>}
+    {track?.album?.images?.[0]?.url?<img src={track.album?.images?.[0]?.url} alt="" className="h-11 w-11 rounded-md object-cover"/>:<div className="grid h-11 w-11 place-items-center rounded-md bg-surface2"><Music2 size={18}/></div>}
     <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{track?.name||'Nenhuma música tocando'}</p><p className="truncate text-xs text-muted">{track?.artists?.map(a=>a.name).join(', ')||'Escolha uma playlist'}</p></div>
     <div className="flex items-center gap-2"><button title="Anterior" onClick={()=>player.current?.previousTrack()} className="rounded p-2 hover:bg-surface2"><SkipBack size={17}/></button><button title={paused?'Reproduzir':'Pausar'} onClick={()=>player.current?.togglePlay()} className="rounded-full bg-accent p-2 text-bg"><span>{paused?<Play size={17}/>:<Pause size={17}/>}</span></button><button title="Próxima" onClick={()=>player.current?.nextTrack()} className="rounded p-2 hover:bg-surface2"><SkipForward size={17}/></button></div>
     <div className="hidden items-center gap-2 sm:flex"><Volume2 size={15}/><input aria-label="Volume" type="range" min="0" max="1" step=".01" value={volume} onChange={e=>{const v=Number(e.target.value);setVolumeState(v);void player.current?.setVolume(v)}} className="w-20 accent-white"/></div>
