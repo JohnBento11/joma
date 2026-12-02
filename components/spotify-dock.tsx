@@ -1,5 +1,6 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
+import type {FormEvent} from 'react'
 import {Music2,ChevronDown,ChevronUp,Play,Pause,SkipBack,SkipForward,Volume2,VolumeX,LogOut,Loader2,Search,Disc3} from 'lucide-react'
 
 type SpotifyTrack={name:string;artists:{name:string}[];album:{images:{url:string}[];name:string};duration_ms:number;uri:string}
@@ -59,7 +60,7 @@ export default function Dock(){
  useEffect(()=>()=>{player.current?.disconnect()},[])
  const disconnect=async()=>{await fetch('/api/spotify/disconnect',{method:'POST'});player.current?.disconnect();player.current=null;setConnected(false);setPlayerReady(false);setDeviceId('');setTrack(null);setProfile('');setPlaylists([]);setError('')}
  const playUri=async(uri:string)=>{if(!deviceId){setError('O dispositivo JOMA ainda está conectando.');return}setError('');const r=await fetch('/api/spotify/play',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({device_id:deviceId,uri})});const d=await r.json();if(!r.ok)setError(d.error||'Não foi possível iniciar a reprodução.');else{setShowLists(false);setShowSearch(false)}}
- const searchSpotify=async(e:React.FormEvent<HTMLFormElement>)=>{e.preventDefault();const q=searchQuery.trim();if(q.length<2){setError('Digite pelo menos 2 caracteres para pesquisar.');return}setSearching(true);setError('');try{const r=await fetch('/api/spotify/search?q='+encodeURIComponent(q),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Falha na pesquisa Spotify.');setSearchTracks(d.tracks||[]);setSearchPlaylists(d.playlists||[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível pesquisar.')}finally{setSearching(false)}}
+ const searchSpotify=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();const q=searchQuery.trim();if(q.length<2){setError('Digite pelo menos 2 caracteres para pesquisar.');return}setSearching(true);setError('');try{const r=await fetch('/api/spotify/search?q='+encodeURIComponent(q),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Falha na pesquisa Spotify.');setSearchTracks(d.tracks||[]);setSearchPlaylists(d.playlists||[])}catch(e){setError(e instanceof Error?e.message:'Não foi possível pesquisar.')}finally{setSearching(false)}}
  const fmt=(n:number)=>{const s=Math.floor(n/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
  return <div className="shrink-0 border-t border-line bg-surface">
   <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted"><Music2 size={15}/><span className="flex-1 font-medium">Spotify {connected&&profile?'· '+profile:''}</span>
