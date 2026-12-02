@@ -1,10 +1,12 @@
 import {notFound} from 'next/navigation'
 import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
+import Erro from '@/components/erro'
 import {addTask,toggleTask} from '@/app/actions'
 type T={id:string;title:string;due_date:string|null;status:string}
-export default async function Overview({params}:{params:Promise<{env:string}>}){
+export default async function Overview({params,searchParams}:{params:Promise<{env:string}>;searchParams:Promise<Record<string,string|undefined>>}){
   const {env}=await params
+  const sp=await searchParams
   if(env!=='corp'&&env!=='pessoal')notFound()
   const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
   const {data:prof}=await sb.from('profiles').select('display_name').eq('id',user!.id).single()
@@ -26,6 +28,7 @@ export default async function Overview({params}:{params:Promise<{env:string}>}){
   return <div className="space-y-6">
     <header><h1 className="text-2xl font-semibold tracking-tight">{h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}, {name}</h1>
       <p className="text-sm text-muted">{now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:tz})} · {env==='corp'?'Corporativo':'Pessoal'}</p></header>
+    <Erro msg={sp.erro}/>
     <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4"><K n={open.length} l="Tarefas abertas"/><K n={hoje.length} l="Para hoje ou atrasadas"/><K n={late} l="Atrasadas" warn/><K n={done.length} l="Concluídas"/></div>
     <form action={addTask.bind(null,env)} className="flex flex-wrap gap-2">
       <input name="title" required placeholder="Nova tarefa" className="min-w-48 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-muted"/>

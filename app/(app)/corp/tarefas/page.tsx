@@ -1,10 +1,12 @@
 import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
+import Erro from '@/components/erro'
 import {inp,F} from '@/components/ticket-card'
 import {addCorpTask,toggleCorpTask} from '@/lib/ticket-actions'
 import {PRIO,PRIO_COLOR,fmt,todayStr,loadTeam} from '@/lib/tickets'
 type K={id:string;title:string;due_date:string|null;status:string;priority:string;ticket_id:string|null;assignee_id:string|null}
-export default async function Tarefas(){
+export default async function Tarefas({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
+  const sp=await searchParams
   const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
   const {data}=await sb.from('tasks').select('id,title,due_date,status,priority,ticket_id,assignee_id').eq('scope','corp').order('due_date',{ascending:true,nullsFirst:false}).limit(500)
   const {data:tk}=await sb.from('tickets').select('id,number,title,status').limit(500)
@@ -22,6 +24,7 @@ export default async function Tarefas(){
     {t.due_date&&<span className={`text-xs ${t.due_date<today&&t.status==='aberta'?'text-red-400':'text-muted'}`}>{fmt(t.due_date)}</span>}</form></li>
   const Sec=({title,items,empty}:{title:string;items:K[];empty:string})=><section className="rounded-xl border border-line bg-surface p-4"><h2 className="mb-2 px-3 text-sm font-semibold">{title} ({items.length})</h2>{items.length?<ul>{items.map(t=><Row key={t.id} t={t}/>)}</ul>:<p className="px-3 py-2 text-sm text-muted">{empty}</p>}</section>
   return <div className="space-y-5"><h1 className="text-2xl font-semibold tracking-tight">Tarefas</h1>
+    <Erro msg={sp.erro}/>
     <form action={addCorpTask} className="grid gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-6">
       <div className="xl:col-span-2"><F l="Tarefa *"><input name="title" required className={inp}/></F></div>
       <F l="Prazo"><input type="date" name="due_date" className={inp}/></F>

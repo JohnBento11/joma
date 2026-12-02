@@ -1,5 +1,6 @@
 import {createClient} from '@/lib/supabase/server'
 import TicketCard,{inp,F} from '@/components/ticket-card'
+import Erro from '@/components/erro'
 import {createTicket} from '@/lib/ticket-actions'
 import {type Ticket,STATUS,PRIO,PRIO_RANK,CLOSED,todayStr,loadTeam,SELECT} from '@/lib/tickets'
 export default async function Chamados({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -23,6 +24,7 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
   const today=todayStr()
   return <div className="space-y-5">
     <h1 className="text-2xl font-semibold tracking-tight">Chamados</h1>
+    <Erro msg={sp.erro}/>
     <details className="rounded-xl border border-line bg-surface"><summary className="cursor-pointer p-4 text-sm font-medium">Novo chamado</summary>
       <form action={createTicket} className="grid gap-3 border-t border-line p-4 sm:grid-cols-2 xl:grid-cols-4">
         <F l="Título *"><input name="title" required className={inp}/></F><F l="Colaborador solicitante"><input name="requester_name" className={inp}/></F>
