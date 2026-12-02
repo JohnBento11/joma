@@ -1,5 +1,5 @@
 import {Check} from 'lucide-react'
-import {updateTicket,addCheck,toggleCheck} from '@/lib/ticket-actions'
+import {updateTicket,addCheck,toggleCheck,addComment} from '@/lib/ticket-actions'
 import {type Ticket,type Person,STATUS,PRIO,PRIO_COLOR,CLOSED,fmt,ago,daysTo,tz} from '@/lib/tickets'
 export const inp='w-full rounded-lg border border-line bg-surface2 px-3 py-2 text-sm outline-none focus:border-muted'
 export const F=({l,children}:{l:string;children:React.ReactNode})=><label className="grid gap-1 text-xs text-muted">{l}{children}</label>
@@ -16,7 +16,7 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
       <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">#{t.number}</span><span className="font-medium">{t.title}</span>
         <span className={`rounded-md px-2 py-0.5 text-xs ${PRIO_COLOR[t.priority]}`}>{PRIO[t.priority]}</span>
         <span className="rounded-md bg-surface2 px-2 py-0.5 text-xs">{STATUS[t.status]}</span>
-        {late&&<span className="rounded-md bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Atrasado</span>}</div>
+        {late&&<span className="rounded-md bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Atrasado</span>}{t.urgent&&<span className="rounded-md bg-red-500/25 px-2 py-0.5 text-xs text-red-200">Urgente</span>}{t.needs_review&&<span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-xs text-violet-200">Revisar</span>}</div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {t.requester_name&&<span>Solicitante: {t.requester_name}</span>}<span>Abertura {fmt(t.opened_at.slice(0,10))}</span>
         {t.due_date&&<span className={late?'text-red-400':''}>Prazo {fmt(t.due_date)} ({rel})</span>}
@@ -31,6 +31,7 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
         <div><h3 className="mb-1 text-sm font-semibold">Checklist {t.checklist.length>0&&<span className="font-normal text-muted">({done}/{t.checklist.length})</span>}</h3>
           <ul>{t.checklist.map(c=><li key={c.id}><form action={toggleCheck.bind(null,c.id,!c.done)}><button className="flex w-full items-center gap-2 py-1.5 text-left text-sm"><span className={`grid size-5 shrink-0 place-items-center rounded border ${c.done?'border-accent bg-accent text-bg':'border-muted'}`}>{c.done&&<Check size={12}/>}</span><span className={c.done?'text-muted line-through':''}>{c.text}</span></button></form></li>)}</ul>
           <form action={addCheck.bind(null,t.id)} className="mt-2 flex gap-2"><input name="text" required placeholder="Novo item" className={inp}/><button className="rounded-lg border border-line px-3 text-sm">Adicionar</button></form></div>
+        <div><h3 className="mb-1 text-sm font-semibold">Comentários</h3><ul className="space-y-2">{[...t.comments].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(c=><li key={c.id} className="rounded-lg bg-surface2 px-3 py-2 text-sm"><span className="block text-xs text-muted">{names[c.user_id??'']??'—'} · {new Date(c.created_at).toLocaleString('pt-BR',{timeZone:tz,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><span className="whitespace-pre-line">{c.body}</span></li>)}</ul><form action={addComment.bind(null,t.id)} className="mt-2 flex gap-2"><input name="body" required placeholder="Comentar para a equipe" className={inp}/><button className="rounded-lg border border-line px-3 text-sm">Enviar</button></form></div>
         <div><h3 className="mb-1 text-sm font-semibold">Histórico</h3><ul className="space-y-1 text-xs text-muted">{ev.map(e=><li key={e.id}>{new Date(e.created_at).toLocaleString('pt-BR',{timeZone:tz,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · {e.kind}{e.detail&&e.kind!=='criado'?`: ${pretty(e.detail)}`:''}{e.user_id&&names[e.user_id]?` (${names[e.user_id]})`:''}</li>)}</ul></div></div>
       <form action={updateTicket.bind(null,t.id)} className="grid content-start gap-2"><h3 className="text-sm font-semibold">Atualizar</h3>
         <F l="Status"><select name="status" defaultValue={t.status} className={inp}>{Object.entries(STATUS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>

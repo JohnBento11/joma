@@ -6,6 +6,7 @@ import {type Ticket,STATUS,PRIO,PRIO_RANK,CLOSED,todayStr,loadTeam,SELECT} from 
 export default async function Chamados({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const sp=await searchParams
   const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
+  await sb.rpc('run_automations')
   const {data}=await sb.from('tickets').select(SELECT).order('opened_at',{ascending:false}).limit(500)
   const all=(data??[]) as unknown as Ticket[]
   const {people,names}=await loadTeam(sb)

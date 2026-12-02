@@ -6,7 +6,8 @@ export const CLOSED=['resolvido','cancelado']
 export type Check={id:string;text:string;done:boolean}
 export type Ev={id:string;kind:string;detail:string|null;created_at:string;user_id:string|null}
 export type Person={id:string;name:string}
-export type Ticket={id:string;number:number;title:string;description:string|null;requester_name:string|null;department:string|null;equipment:string|null;category:string|null;assignee_id:string|null;opened_at:string;due_date:string|null;scheduled_date:string|null;priority:string;status:string;notes:string|null;attention:string|null;impact:string|null;dependencies:string|null;next_action:string|null;est_minutes:number|null;spent_minutes:number|null;resolved_at:string|null;updated_at:string;checklist:Check[];events:Ev[]}
+export type Cm={id:string;body:string;created_at:string;user_id:string|null}
+export type Ticket={id:string;number:number;title:string;description:string|null;requester_name:string|null;department:string|null;equipment:string|null;category:string|null;assignee_id:string|null;opened_at:string;due_date:string|null;scheduled_date:string|null;priority:string;status:string;notes:string|null;attention:string|null;impact:string|null;dependencies:string|null;next_action:string|null;est_minutes:number|null;spent_minutes:number|null;resolved_at:string|null;updated_at:string;checklist:Check[];events:Ev[];comments:Cm[];urgent:boolean;needs_review:boolean}
 export const tz='America/Sao_Paulo'
 export const todayStr=()=>new Date().toLocaleDateString('en-CA',{timeZone:tz})
 export function addDays(d:string,n:number){const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
@@ -21,4 +22,4 @@ export async function loadTeam(sb:{from:(t:string)=>any}){ // eslint-disable-lin
   const names:Record<string,string>=Object.fromEntries(people.map(p=>[p.id,p.name]))
   return {people,names}
 }
-export const SELECT='*, checklist:ticket_checklist(id,text,done), events:ticket_events(id,kind,detail,created_at,user_id)'
+export const SELECT='*, checklist:ticket_checklist(id,text,done), events:ticket_events(id,kind,detail,created_at,user_id), comments:ticket_comments(id,body,created_at,user_id)'

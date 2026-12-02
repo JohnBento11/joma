@@ -21,7 +21,7 @@ export async function createTicket(fd:FormData){
 }
 export async function updateTicket(id:string,fd:FormData){
   const {sb}=await ctx()
-  const {error}=await sb.from('tickets').update({status:g(fd,'status')??'novo',priority:g(fd,'priority')??'media',due_date:g(fd,'due_date'),assignee_id:g(fd,'assignee_id'),next_action:g(fd,'next_action'),attention:g(fd,'attention'),spent_minutes:n(fd,'spent_minutes')}).eq('id',id)
+  const {error}=await sb.from('tickets').update({status:g(fd,'status')??'novo',priority:g(fd,'priority')??'media',due_date:g(fd,'due_date'),assignee_id:g(fd,'assignee_id'),next_action:g(fd,'next_action'),attention:g(fd,'attention'),spent_minutes:n(fd,'spent_minutes'),needs_review:false,updated_at:new Date().toISOString()}).eq('id',id)
   if(error)return fail(error.message)
   rv();return clearErro()
 }
@@ -46,4 +46,10 @@ export async function toggleCorpTask(id:string,done:boolean){
   const {sb}=await ctx();const {error}=await sb.from('tasks').update({status:done?'concluida':'aberta',done_at:done?new Date().toISOString():null}).eq('id',id)
   if(error)return fail(error.message,'/corp/tarefas')
   rv();return clearErro('/corp/tarefas')
+}
+export async function addComment(ticketId:string,fd:FormData){
+  const {sb,user}=await ctx();const body=g(fd,'body');if(!body)return
+  const {error}=await sb.from('ticket_comments').insert({ticket_id:ticketId,user_id:user.id,body:body.slice(0,2000)})
+  if(error)return fail(error.message)
+  rv();return clearErro()
 }

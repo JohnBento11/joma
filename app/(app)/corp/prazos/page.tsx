@@ -5,6 +5,7 @@ import {type Ticket,CLOSED,PRIO_RANK,todayStr,addDays,loadTeam,SELECT} from '@/l
 export default async function Prazos({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const sp=await searchParams
   const sb=await createClient()
+  await sb.rpc('run_automations')
   const {data}=await sb.from('tickets').select(SELECT).limit(500)
   const open=((data??[]) as unknown as Ticket[]).filter(t=>!CLOSED.includes(t.status))
     .sort((a,b)=>(a.due_date??'9999').localeCompare(b.due_date??'9999')||PRIO_RANK[a.priority]-PRIO_RANK[b.priority])
