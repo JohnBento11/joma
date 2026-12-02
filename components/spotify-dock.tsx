@@ -36,9 +36,10 @@ export default function Dock(){
     script.onerror=()=>reject(new Error('Não foi possível carregar o SDK do Spotify.'))
     window.onSpotifyWebPlaybackSDKReady=()=>resolve();document.body.appendChild(script)
    })}
-   if(!window.Spotify)throw new Error('SDK Spotify indisponível.')
+   const SpotifySDK=window.Spotify
+   if(!SpotifySDK)throw new Error('SDK Spotify indisponível.')
    if(player.current)return
-   const p=new window.Spotify.Player({name:'JOMA',volume:0.7,getOAuthToken:async cb=>{try{cb(await getToken())}catch(e){setError(e instanceof Error?e.message:'Falha de autenticação')}}})
+   const p=new SpotifySDK.Player({name:'JOMA',volume:0.7,getOAuthToken:async cb=>{try{cb(await getToken())}catch(e){setError(e instanceof Error?e.message:'Falha de autenticação')}}})
    p.addListener('ready',({device_id}:{device_id:string})=>{setDeviceId(device_id);setPlayerReady(true);setError('')})
    p.addListener('not_ready',()=>{setPlayerReady(false);setDeviceId('')})
    p.addListener('player_state_changed',(s:PlayerState|null)=>{if(!s)return;setTrack(s.track_window.current_track);setPaused(s.paused);setPosition(s.position);setDuration(s.duration)})
