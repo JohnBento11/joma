@@ -19,6 +19,12 @@ export async function createTicket(fd:FormData){
   if(error)return fail(error.message)
   rv();return clearErro()
 }
+export async function deleteTicket(id:string){
+  const {sb}=await ctx()
+  const {error}=await sb.from('tickets').delete().eq('id',id)
+  if(error)return fail(error.message,'/corp/chamados')
+  rv();return clearErro('/corp/chamados')
+}
 export async function updateTicket(id:string,fd:FormData){
   const {sb}=await ctx()
   const {error}=await sb.from('tickets').update({status:g(fd,'status')??'novo',priority:g(fd,'priority')??'media',due_date:g(fd,'due_date'),assignee_id:g(fd,'assignee_id'),next_action:g(fd,'next_action'),attention:g(fd,'attention'),spent_minutes:n(fd,'spent_minutes'),needs_review:false,updated_at:new Date().toISOString()}).eq('id',id)
@@ -39,6 +45,12 @@ export async function toggleCheck(id:string,done:boolean){
 export async function addCorpTask(fd:FormData){
   const {sb,user,ws}=await ctx();const title=g(fd,'title');if(!title)return
   const {error}=await sb.from('tasks').insert({scope:'corp',owner_id:user.id,workspace_id:ws,title,due_date:g(fd,'due_date'),priority:g(fd,'priority')??'media',ticket_id:g(fd,'ticket_id'),assignee_id:g(fd,'assignee_id')??user.id})
+  if(error)return fail(error.message,'/corp/tarefas')
+  rv();return clearErro('/corp/tarefas')
+}
+export async function deleteCorpTask(id:string){
+  const {sb}=await ctx()
+  const {error}=await sb.from('tasks').delete().eq('id',id).eq('scope','corp')
   if(error)return fail(error.message,'/corp/tarefas')
   rv();return clearErro('/corp/tarefas')
 }
