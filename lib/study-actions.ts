@@ -29,7 +29,7 @@ export async function createPage(subjectId:string,fd:FormData){
   if(error||!data)return fail(error?.message??'Falha ao criar a página.',P)
   rv();redirect(`${P}?p=${(data as {id:string}).id}`)
 }
-export async function deletePage(id:string,subjectId:string){
+export async function deletePage(subjectId:string,id:string){
   const P='/pessoal/materias/'+subjectId;const {sb}=await me()
   const {error}=await sb.from('pages').delete().eq('id',id)
   if(error)return fail(error.message,P)
