@@ -8,7 +8,7 @@ export default function Board({initial,subjects}:{initial:Note[];subjects:{id:st
   const patch=(id:string,p:Partial<Note>)=>setNotes(a=>a.map(n=>n.id===id?{...n,...p}:n))
   const save=async(id:string,p:Edit)=>{patch(id,p);const r=await updateNote(id,p);if(!r.ok)setMsg(r.error??'Erro ao salvar.')}
   const add=async()=>{const i=notes.length;const r=await createNote({x:16+(i%4)*276,y:16+Math.floor(i/4)*236});if(r.ok&&r.note){const nn=r.note;setNotes(a=>[nn,...a]);setMsg('')}else setMsg(r.error??'Erro ao criar.')}
-  const del=async(id:string)=>{const r=await deleteNote(id);if(r.ok)setNotes(a=>a.filter(n=>n.id!==id));else setMsg(r.error??'Erro ao excluir.')}
+  const del=async(id:string)=>{if(!window.confirm('Excluir este post-it definitivamente? Essa ação não poderá ser desfeita.'))return;const r=await deleteNote(id);if(r.ok)setNotes(a=>a.filter(n=>n.id!==id));else setMsg(r.error??'Erro ao excluir.')}
   const persist=async(id:string,x:number,y:number,w:number,h:number)=>{const r=await moveNote(id,x,y,w,h);if(!r.ok)setMsg(r.error??'Erro ao mover.')}
   const drag=(e:React.PointerEvent,n:Note)=>{
     if(window.innerWidth<768)return
