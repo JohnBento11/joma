@@ -3,7 +3,7 @@ import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import DeleteButton from '@/components/delete-button'
 import {inp,F} from '@/components/ticket-card'
-import {createEvent,deleteEvent} from '@/lib/plan-actions'
+import {createEvent,deleteEvent,deletePersonalTask,deleteGoal} from '@/lib/plan-actions'
 import {todayStr,addDays,fmt} from '@/lib/tickets'
 import {dayOf,hhmm,dow,shiftMonth} from '@/lib/dates'
 type Ev={id:string;title:string;kind:string;starts_at:string;ends_at:string;notes:string|null}
@@ -32,7 +32,7 @@ export default async function Cal({searchParams}:{searchParams:Promise<Record<st
   const step=v==='dia'?[addDays(d,-1),addDays(d,1)]:v==='semana'?[addDays(d,-7),addDays(d,7)]:[shiftMonth(d,-1),shiftMonth(d,1)]
   const label=v==='dia'?new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}):v==='semana'?`${fmt(from)} a ${fmt(to)}`:new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})
   const Row=({i}:{i:It})=><div className={`flex items-start gap-2 rounded-md px-2 py-1 text-xs ${COL[i.type]}`}><span className="min-w-0 flex-1">{i.time&&<b className="mr-1 font-semibold">{i.time}</b>}{i.title}{i.conflict&&<span className="ml-1 rounded bg-red-500/25 px-1 text-red-200">conflito</span>}</span>
-    {i.type==='evento'&&i.id&&<DeleteButton id={i.id} label="compromisso" action={deleteEvent} className="border-0 px-1 py-0 text-[10px]"/>}</div>
+    {i.type==='evento'&&i.id&&<DeleteButton id={i.id} label="compromisso" action={deleteEvent} className="border-0 px-1 py-0 text-[10px]"/>}{i.type==='tarefa'&&i.id&&<DeleteButton id={i.id} label="tarefa pessoal" action={deletePersonalTask} className="border-0 px-1 py-0 text-[10px]"/>}{i.type==='meta'&&i.id&&<DeleteButton id={i.id} label="meta" action={deleteGoal} className="border-0 px-1 py-0 text-[10px]"/>}</div>
   const wd=['seg','ter','qua','qui','sex','sáb','dom']
   return <div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold capitalize tracking-tight">{label}</h1>
     <div className="flex flex-wrap items-center gap-2"><div className="flex gap-1 rounded-lg border border-line p-1">{(['dia','semana','mes'] as const).map(k=><Link key={k} href={href(k,d)} className={`rounded-md px-3 py-1.5 text-sm ${v===k?'bg-accent text-bg':'text-muted'}`}>{k==='mes'?'Mês':k==='dia'?'Dia':'Semana'}</Link>)}</div>
