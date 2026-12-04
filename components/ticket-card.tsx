@@ -15,6 +15,13 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
   const rel=t.due_date?(()=>{const d=daysTo(t.due_date,today);return d<0?`${-d} d de atraso`:d===0?'vence hoje':d===1?'vence amanhã':`em ${d} d`})():''
   const done=t.checklist.filter(c=>c.done).length
   const ev=[...t.events].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,8)
+  const latestComment=[...t.comments].sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]
+  const commentText=(latestComment?.body??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  const riskWords=['atrasad','nao chegou','sem previsao','indisponivel','cancelad','nao sera possivel','urgente','bloquead','impedid','sem equipamento']
+  const attentionWords=['aguardando','pendente','depend','fornecedor','terceiro','aprovacao','previsao','entrega','agendad','confirmar','retorno']
+  const updateRisk=!!latestComment&&riskWords.some(w=>commentText.includes(w))
+  const updateAttention=!!latestComment&&!updateRisk&&attentionWords.some(w=>commentText.includes(w))
+  const updateAge=latestComment?ago(latestComment.created_at):null
   return <details className="rounded-xl border border-line bg-surface">
     <summary className="flex cursor-pointer list-none flex-col gap-2 p-4 [&::-webkit-details-marker]:hidden">
       <div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">#{t.number}</span><span className="font-medium">{t.title}</span>
@@ -28,6 +35,11 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
       {leadRisk&&<div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm"><p className="font-medium text-amber-300">Atenção preventiva: antecedência inferior a 7 dias</p><p className="mt-1 text-xs text-muted">A data necessária ({fmt(t.scheduled_date)}) está a {leadDays} dia(s) da abertura. Verifique equipamento reserva, possibilidade de antecipação e comunique o responsável.</p></div>}
       {t.attention&&<p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-200">{t.attention}</p>}
       {t.next_action&&<p className="text-xs text-muted">Próxima ação: {t.next_action}</p>}
+      {latestComment&&<div className={"rounded-lg border px-3 py-2 "+(updateRisk?"border-red-500/30 bg-red-500/10":updateAttention?"border-amber-500/30 bg-amber-500/10":"border-line bg-surface2")}>
+        <div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">Atualização mais recente</p><span className="text-[11px] text-muted">há {updateAge}</span>{updateRisk&&<span className="rounded px-2 py-0.5 text-[10px] font-medium text-red-300">Possível impedimento</span>}{updateAttention&&<span className="rounded px-2 py-0.5 text-[10px] font-medium text-amber-300">Acompanhar</span>}</div>
+        <p className="mt-1 whitespace-pre-line text-sm">{latestComment.body}</p>
+        {(updateRisk||updateAttention)&&<p className="mt-2 text-xs text-muted">{updateRisk?'Sugestão: confirme o impacto no prazo e alinhe uma alternativa com o responsável.':'Sugestão: confirme quem está responsável pela pendência e quando haverá retorno.'}</p>}
+      </div>}
     </summary>
     <div className="grid gap-6 border-t border-line p-4 lg:grid-cols-3">
       <div className="space-y-3"><dl className="space-y-3"><Info l="Descrição" v={t.description}/><Info l="Data em que o colaborador precisa" v={t.scheduled_date?fmt(t.scheduled_date):null}/><Info l="Impacto no colaborador" v={t.impact}/><Info l="Dependências" v={t.dependencies}/><Info l="Equipamento" v={t.equipment}/><Info l="Departamento" v={t.department}/><Info l="Categoria" v={t.category}/><Info l="Observações" v={t.notes}/>
@@ -41,7 +53,8 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
       <form action={updateTicket.bind(null,t.id)} className="grid content-start gap-2"><h3 className="text-sm font-semibold">Atualizar</h3>
         <F l="Status"><select name="status" defaultValue={t.status} className={inp}>{Object.entries(STATUS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>
         <F l="Prioridade"><select name="priority" defaultValue={t.priority} className={inp}>{Object.entries(PRIO).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>
-        <F l="Prazo"><input type="date" name="due_date" defaultValue={t.due_date??''} className={inp}/></F>
+        <F l="Prazo de atendimento"><input type="date" name="due_date" defaultValue={t.due_date??''} className={inp}/></F>
+        <F l="Data em que o colaborador precisa"><input type="date" name="scheduled_date" defaultValue={t.scheduled_date??''} className={inp}/></F>
         <F l="Responsável"><select name="assignee_id" defaultValue={t.assignee_id??''} className={inp}><option value="">Ninguém</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></F>
         <F l="Atenção especial (aparece na listagem)"><input name="attention" defaultValue={t.attention??''} className={inp}/></F>
         <F l="Próxima ação"><input name="next_action" defaultValue={t.next_action??''} className={inp}/></F>
