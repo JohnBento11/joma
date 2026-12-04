@@ -10,6 +10,11 @@ const NEED='Sessão expirada. Entre de novo.'
 async function me(){const sb=await createClient();const {data:{user}}=await sb.auth.getUser();return {sb,user}}
 const done=async(P:string)=>{rv();return clearErro(P)}
 
+export async function deletePersonalTask(id:string){
+  const P='/pessoal/calendario';const {sb,user}=await me();if(!user)return fail(NEED,P)
+  const {error}=await sb.from('tasks').delete().eq('id',id).eq('scope','pessoal').eq('owner_id',user.id)
+  if(error)return fail(error.message,P);return done(P)
+}
 export async function createGoal(fd:FormData){
   const P='/pessoal/metas';const {sb,user}=await me();if(!user)return fail(NEED,P)
   const name=g(fd,'name');if(!name)return
