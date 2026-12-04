@@ -2,6 +2,8 @@ import {notFound} from 'next/navigation'
 import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
+import Link from 'next/link'
+import {CLOSED,daysTo,PRIO,PRIO_COLOR} from '@/lib/tickets'
 import {addTask,toggleTask} from '@/app/actions'
 type T={id:string;title:string;due_date:string|null;status:string}
 export default async function Overview({params,searchParams}:{params:Promise<{env:string}>;searchParams:Promise<Record<string,string|undefined>>}){
@@ -12,6 +14,12 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const {data:prof}=await sb.from('profiles').select('display_name').eq('id',user!.id).single()
   const {data}=await sb.from('tasks').select('id,title,due_date,status').eq('scope',env).order('due_date',{ascending:true,nullsFirst:false}).limit(300)
   const all:T[]=data??[]
+  const {data:ticketRows}=env==='corp'?await sb.from('tickets').select('id,number,title,opened_at,scheduled_date,due_date,status,priority,updated_at,attention,next_action').order('opened_at',{ascending:false}).limit(500):{data:[]}
+  const tickets=(ticketRows??[]) as {id:string;number:number;title:string;opened_at:string;scheduled_date:string|null;due_date:string|null;status:string;priority:string;updated_at:string;attention:string|null;next_action:string|null}[]
+  const active=tickets.filter(t=>!CLOSED.includes(t.status))
+  const risks=active.filter(t=>(!!t.scheduled_date&&daysTo(t.scheduled_date,t.opened_at.slice(0,10))<7)||(!!t.due_date&&t.due_date<today))
+  const stale=active.filter(t=>Date.now()-new Date(t.updated_at).getTime()>3*86400000)
+  const alerts=[...risks,...stale.filter(t=>!risks.some(r=>r.id===t.id))].slice(0,5)
   const tz='America/Sao_Paulo',now=new Date()
   const today=now.toLocaleDateString('en-CA',{timeZone:tz})
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
@@ -29,6 +37,12 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
     <header><h1 className="text-2xl font-semibold tracking-tight">{h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}, {name}</h1>
       <p className="text-sm text-muted">{now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:tz})} · {env==='corp'?'Corporativo':'Pessoal'}</p></header>
     <Erro msg={sp.erro}/>
+
+    {env==='corp'&&<section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Atenção operacional</h2><p className="text-xs text-muted">Alertas calculados a partir dos dados registrados nos chamados.</p></div><Link href="/corp/chamados" className="text-xs font-medium text-accent">Ver chamados →</Link></div>
+      <div className="grid grid-cols-3 gap-2"><K n={active.length} l="Chamados abertos"/><K n={risks.length} l="Riscos de prazo" warn/><K n={stale.length} l="Sem atualização há 3+ dias" warn/></div>
+      {alerts.length?<ul className="space-y-2">{alerts.map(t=><li key={t.id} className="rounded-lg bg-surface2 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">#{t.number}</span><span className="text-sm font-medium">{t.title}</span><span className={`rounded-md px-2 py-0.5 text-[11px] ${PRIO_COLOR[t.priority]??''}`}>{PRIO[t.priority]??t.priority}</span></div><p className="mt-1 text-xs text-muted">{t.scheduled_date&&daysTo(t.scheduled_date,t.opened_at.slice(0,10))<7?'Data necessária com menos de 7 dias de antecedência.':t.due_date&&t.due_date<today?'Prazo registrado vencido.':'Chamado sem atualização há mais de 3 dias.'}</p><p className="mt-1 text-xs">{t.attention||t.next_action||'Verificar andamento e confirmar a próxima providência com o responsável.'}</p></li>)}</ul>:<p className="rounded-lg bg-surface2 p-3 text-sm text-muted">Nenhum alerta preventivo identificado nos dados atuais.</p>}
+    </section>}
     <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4"><K n={open.length} l="Tarefas abertas"/><K n={hoje.length} l="Para hoje ou atrasadas"/><K n={late} l="Atrasadas" warn/><K n={done.length} l="Concluídas"/></div>
     <form action={addTask.bind(null,env)} className="flex flex-wrap gap-2">
       <input name="title" required placeholder="Nova tarefa" className="min-w-48 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-muted"/>
