@@ -1,5 +1,6 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
+import DeleteButton from '@/components/delete-button'
 import {inp,F} from '@/components/ticket-card'
 import {createRule,updateRule,toggleRule,deleteRule,seedRules,runNow} from '@/lib/automation-actions'
 import {TRIG,ACT,sentence,type Rule} from '@/lib/automation-types'
@@ -25,5 +26,5 @@ export default async function Auto({searchParams}:{searchParams:Promise<Record<s
       <p className="text-sm"><b>Quando</b> {sentence(r).replace(' → ',' · ')}</p><p className="mt-1 text-xs text-muted">{r.active?'Ativa':'Desativada'} · {r.hits} alteração(ões){r.last_run_at?` · última execução ${new Date(r.last_run_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:''}</p></summary>
       <div className="space-y-3 border-t border-line p-4"><form action={updateRule.bind(null,r.id)} className="grid gap-2"><Fields r={r}/><F l="Nome"><input name="name" defaultValue={r.name} className={inp}/></F><button className="rounded-lg bg-accent py-2 text-sm font-semibold text-bg">Salvar regra</button></form>
         <div className="flex flex-wrap gap-2"><form action={toggleRule.bind(null,r.id,!r.active)}><button className="rounded-lg border border-line px-4 py-2 text-sm">{r.active?'Desativar':'Ativar'}</button></form></div>
-        <details className="text-xs text-muted"><summary className="cursor-pointer">Excluir regra</summary><form action={deleteRule.bind(null,r.id)} className="mt-2"><button className="rounded-lg border border-red-500/40 px-3 py-1.5 text-red-300">Confirmar exclusão</button></form></details></div></details>)}</div></div>
+        <DeleteButton id={r.id} label="regra de automação" action={deleteRule}/></div></details>)}</div></div>
 }
