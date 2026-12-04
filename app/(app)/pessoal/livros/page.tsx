@@ -1,5 +1,6 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
+import DeleteButton from '@/components/delete-button'
 import {inp,F} from '@/components/ticket-card'
 import {createBook,updateBook,deleteBook} from '@/lib/study-actions'
 type B={id:string;title:string;author:string|null;total_pages:number|null;current_page:number;status:string;notes:string|null}
@@ -26,5 +27,5 @@ export default async function Livros({searchParams}:{searchParams:Promise<Record
             <F l="Página atual"><input type="number" min="0" name="current_page" defaultValue={b.current_page} className={inp}/></F>
             <F l="Anotações"><textarea name="notes" rows={2} defaultValue={b.notes??''} className={inp}/></F>
             <button className="rounded-lg bg-accent py-2 text-sm font-semibold text-bg">Salvar</button></form>
-            <details className="text-xs text-muted"><summary className="cursor-pointer">Excluir livro</summary><form action={deleteBook.bind(null,b.id)} className="mt-2"><button className="rounded-lg border border-red-500/40 px-3 py-1.5 text-red-300">Confirmar exclusão</button></form></details></div></details>})}</div></section>:null})}</div>
+            <DeleteButton id={b.id} label="livro" action={deleteBook}/></div></details>})}</div></section>:null})}</div>
 }
