@@ -33,7 +33,8 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
         <F l="Categoria"><input name="category" className={inp}/></F>
         <F l="Responsável"><select name="assignee_id" defaultValue={user!.id} className={inp}>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></F>
         <F l="Prioridade"><select name="priority" defaultValue="media" className={inp}>{Object.entries(PRIO).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></F>
-        <F l="Prazo"><input type="date" name="due_date" className={inp}/></F>
+        <F l="Prazo de atendimento"><input type="date" name="due_date" className={inp}/></F>
+        <F l="Data em que o colaborador precisa *"><input type="date" name="scheduled_date" required className={inp}/></F>
         <F l="Tempo estimado (min)"><input type="number" min="0" name="est_minutes" className={inp}/></F>
         <F l="Atenção especial (aparece na listagem)"><input name="attention" className={inp}/></F>
         <F l="Impacto no colaborador"><input name="impact" className={inp}/></F><F l="Dependências"><input name="dependencies" className={inp}/></F>
