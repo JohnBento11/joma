@@ -10,7 +10,8 @@ const pretty=(s:string|null)=>(s??'').split(' → ').map(x=>STATUS[x]??PRIO[x]??
 export default function TicketCard({t,today,names,people}:{t:Ticket;today:string;names:Record<string,string>;people:Person[]}){
   const open=!CLOSED.includes(t.status)
   const late=open&&!!t.due_date&&t.due_date<today
-  const leadDays=t.scheduled_date?daysTo(t.scheduled_date,t.opened_at.slice(0,10)):null
+  const openedLocal=new Date(t.opened_at).toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'})
+  const leadDays=t.scheduled_date?daysTo(t.scheduled_date,openedLocal):null
   const leadRisk=open&&leadDays!==null&&leadDays<7
   const rel=t.due_date?(()=>{const d=daysTo(t.due_date,today);return d<0?`${-d} d de atraso`:d===0?'vence hoje':d===1?'vence amanhã':`em ${d} d`})():''
   const done=t.checklist.filter(c=>c.done).length
