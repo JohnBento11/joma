@@ -1,4 +1,6 @@
 import {Check} from 'lucide-react'
+import DeleteButton from '@/components/delete-button'
+import {deleteTicket} from '@/lib/ticket-actions'
 import {updateTicket,addCheck,toggleCheck,addComment} from '@/lib/ticket-actions'
 import {type Ticket,type Person,STATUS,PRIO,PRIO_COLOR,CLOSED,fmt,ago,daysTo,tz} from '@/lib/tickets'
 export const inp='w-full rounded-lg border border-line bg-surface2 px-3 py-2 text-sm outline-none focus:border-muted'
@@ -41,6 +43,6 @@ export default function TicketCard({t,today,names,people}:{t:Ticket;today:string
         <F l="Atenção especial (aparece na listagem)"><input name="attention" defaultValue={t.attention??''} className={inp}/></F>
         <F l="Próxima ação"><input name="next_action" defaultValue={t.next_action??''} className={inp}/></F>
         <F l="Tempo usado (min)"><input type="number" min="0" name="spent_minutes" defaultValue={t.spent_minutes??''} className={inp}/></F>
-        <button className="rounded-lg bg-accent py-2 text-sm font-semibold text-bg active:scale-[.98]">Salvar alterações</button></form>
+        <button className="rounded-lg bg-accent py-2 text-sm font-semibold text-bg active:scale-[.98]">Salvar alterações</button><DeleteButton id={t.id} label="chamado" action={deleteTicket} className="w-full justify-center"/></form>
     </div></details>
 }
