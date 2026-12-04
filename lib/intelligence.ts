@@ -79,6 +79,14 @@ export function analyzeTicket(t: Ticket, today: string): IntelligenceFinding[] {
     })
   }
 
+  if (deadline && deadline.date < today) {
+    findings.push({
+      level: 'critical',
+      title: 'Prazo operacional já passou',
+      message: `O texto do chamado indica necessidade até ${fmt(deadline.date)}, mas essa data já passou e o chamado continua aberto.`,
+    })
+  }
+
   if (t.due_date && t.due_date < today) {
     findings.push({
       level: 'critical',
