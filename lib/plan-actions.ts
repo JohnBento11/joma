@@ -52,6 +52,10 @@ export async function toggleHabit(habitId:string,day:string,isDone:boolean){
   const r=isDone?await sb.from('habit_logs').delete().eq('habit_id',habitId).eq('day',day):await sb.from('habit_logs').insert({owner_id:user.id,habit_id:habitId,day})
   if(r.error)return fail(r.error.message,P);return done(P)
 }
+export async function deleteHabit(id:string){
+  const P='/pessoal/habitos';const {sb}=await me();const {error}=await sb.from('habits').delete().eq('id',id)
+  if(error)return fail(error.message,P);return done(P)
+}
 export async function archiveHabit(id:string){
   const P='/pessoal/habitos';const {sb}=await me();const {error}=await sb.from('habits').update({archived:true}).eq('id',id)
   if(error)return fail(error.message,P);return done(P)
