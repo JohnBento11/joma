@@ -15,7 +15,7 @@ async function ctx(){
 }
 export async function createTicket(fd:FormData){
   const {sb,user,ws}=await ctx();const title=g(fd,'title');if(!title)return
-  const {error}=await sb.from('tickets').insert({workspace_id:ws,created_by:user.id,title,description:g(fd,'description'),requester_name:g(fd,'requester_name'),department:g(fd,'department'),equipment:g(fd,'equipment'),category:g(fd,'category'),assignee_id:g(fd,'assignee_id')??user.id,due_date:g(fd,'due_date'),priority:g(fd,'priority')??'media',attention:g(fd,'attention'),impact:g(fd,'impact'),dependencies:g(fd,'dependencies'),next_action:g(fd,'next_action'),est_minutes:n(fd,'est_minutes')})
+  const {error}=await sb.from('tickets').insert({workspace_id:ws,created_by:user.id,title,description:g(fd,'description'),requester_name:g(fd,'requester_name'),department:g(fd,'department'),equipment:g(fd,'equipment'),category:g(fd,'category'),assignee_id:g(fd,'assignee_id')??user.id,due_date:g(fd,'due_date'),scheduled_date:g(fd,'scheduled_date'),priority:g(fd,'priority')??'media',attention:g(fd,'attention'),impact:g(fd,'impact'),dependencies:g(fd,'dependencies'),next_action:g(fd,'next_action'),est_minutes:n(fd,'est_minutes')})
   if(error)return fail(error.message)
   rv();return clearErro()
 }
