@@ -4,22 +4,22 @@
    Paleta própria: azul-marinho, azul-petróleo, verde-água e superfícies claras. */
 :root{
   color-scheme:light;
-  --bg:#F3F6F8;
+  --bg:#F4F7F9;
   --surface:#FFFFFF;
-  --surface2:#EAF0F3;
-  --line:#DCE5E9;
-  --text:#20313B;
-  --muted:#687B85;
-  --accent:#168C8B;
+  --surface2:#EAF1F4;
+  --line:#D9E4E9;
+  --text:#183746;
+  --muted:#657C87;
+  --accent:#008C95;
 }
 [data-env=corp]{
-  --bg:#F3F6F8;
+  --bg:#F4F7F9;
   --surface:#FFFFFF;
-  --surface2:#EAF0F3;
-  --line:#DCE5E9;
-  --text:#20313B;
-  --muted:#687B85;
-  --accent:#168C8B;
+  --surface2:#EAF1F4;
+  --line:#D9E4E9;
+  --text:#183746;
+  --muted:#657C87;
+  --accent:#008C95;
 }
 [data-env=pessoal]{
   --bg:#F5F7F9;
@@ -28,12 +28,12 @@
   --line:#E0E7EB;
   --text:#263943;
   --muted:#71828B;
-  --accent:#236F91;
+  --accent:#087F91;
 }
 html,body{min-height:100%;background:var(--bg)}
 body{color:var(--text);overscroll-behavior-y:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-::selection{background:rgba(22,140,139,.18);color:var(--text)}
+::selection{background:rgba(0,140,149,.16);color:var(--text)}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media (max-width:767px){input,select,textarea{font-size:16px!important}}
 .rich h1{font-size:1.6rem;font-weight:700;margin:.8em 0 .4em}
@@ -50,10 +50,10 @@ body{color:var(--text);overscroll-behavior-y:none}
 .rounded-xl{border-radius:.85rem}.rounded-lg{border-radius:.7rem}.rounded-md{border-radius:.5rem}
 aside.bg-surface,header.bg-surface,nav.bg-surface,[role=dialog].bg-surface,div.fixed.bg-surface{background:var(--surface)}
 h1,h2{letter-spacing:-.02em}h1{font-weight:650}
-select option{background:#fff;color:#20313B}
+select option{background:#fff;color:#183746}
 *{scrollbar-width:thin;scrollbar-color:#C4D1D7 transparent}
 input,select,textarea{transition:border-color .2s,box-shadow .2s,background .2s}
-input:focus,select:focus,textarea:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(22,140,139,.12)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(0,140,149,.12)}
 .text-bg{color:var(--text)!important}
 button.bg-accent,a.bg-accent,span.bg-accent{background:var(--accent)!important;border:1px solid var(--accent);color:#fff!important;box-shadow:0 2px 5px rgba(25,65,75,.12)}
 button.bg-accent,a.bg-accent{transition:transform .18s,box-shadow .2s,background .2s}
@@ -92,4 +92,4 @@ div.bg-accent[style*="width"]{animation:growx .8s ease-out both}
 
 /* Diferenciação sutil entre ambientes, sem misturar suas áreas */
 [data-env=corp] .bg-accent{--tw-bg-opacity:1}
-[data-env=pessoal] :focus-visible{outline-color:#236F91}
+[data-env=pessoal] :focus-visible{outline-color:#087F91}
