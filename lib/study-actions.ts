@@ -19,6 +19,10 @@ export async function createSubject(fd:FormData){
   if(error)return fail(error.message,P)
   rv();return clearErro(P)
 }
+export async function deleteSubject(id:string){
+  const P='/pessoal/materias';const {sb}=await me();const {error}=await sb.from('subjects').delete().eq('id',id)
+  if(error)return fail(error.message,P);rv();return clearErro(P)
+}
 export async function createPage(subjectId:string,fd:FormData){
   const P='/pessoal/materias/'+subjectId;const {sb,user}=await me();if(!user)return fail(NEED,P)
   const {data,error}=await sb.from('pages').insert({owner_id:user.id,subject_id:subjectId,title:g(fd,'title')??'Sem título'}).select('id').single()
