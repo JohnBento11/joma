@@ -23,6 +23,6 @@ export default async function Materia({params,searchParams}:{params:Promise<{id:
       <aside className="space-y-3">
         <form action={createPage.bind(null,id)} className="flex gap-2"><input name="title" placeholder="Nova página" className={inp}/><button className="shrink-0 rounded-lg bg-accent px-3 text-sm font-semibold text-bg">+</button></form>
         <ul className="space-y-1">{pgs.map(x=><li key={x.id}><Link href={`?p=${x.id}`} className={`block truncate rounded-lg px-3 py-2 text-sm ${cur?.id===x.id?'bg-surface2 text-text':'text-muted hover:bg-surface2/60'}`}>{x.title}</Link></li>)}</ul>
-        {cur&&<DeleteButton id={cur.id} label="página" action={deletePage.bind(null,cur.id,id) as never}/>}</aside>
+        {cur&&<DeleteButton id={cur.id} label="página" action={deletePage.bind(null,id)}/>}</aside>
       <div className="min-w-0">{cur?<Editor key={cur.id} id={cur.id} title={cur.title} html={cur.content}/>:<p className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">Esta matéria ainda não tem páginas. Crie a primeira ao lado.</p>}</div></div></div>
 }
