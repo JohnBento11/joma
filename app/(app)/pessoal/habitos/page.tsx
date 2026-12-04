@@ -1,7 +1,8 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
+import DeleteButton from '@/components/delete-button'
 import {inp,F} from '@/components/ticket-card'
-import {createHabit,toggleHabit,archiveHabit} from '@/lib/plan-actions'
+import {createHabit,toggleHabit,archiveHabit,deleteHabit} from '@/lib/plan-actions'
 import {todayStr,addDays} from '@/lib/tickets'
 type H={id:string;name:string;target_per_week:number}
 const WD=['dom','seg','ter','qua','qui','sex','sáb']
@@ -22,6 +23,6 @@ export default async function Habitos({searchParams}:{searchParams:Promise<Recor
       const wk=days.filter(d=>set.has(d)).length
       return <section key={x.id} className="rounded-xl border border-line bg-surface p-4"><div className="mb-3 flex items-start justify-between gap-3"><div><p className="font-medium">{x.name}</p>
         <p className="text-xs text-muted">Semana: {wk}/{x.target_per_week} · sequência: {streak} dia(s)</p></div>
-        <form action={archiveHabit.bind(null,x.id)}><button className="text-xs text-muted hover:text-red-400">Arquivar</button></form></div>
+        <div className="flex items-center gap-2"><form action={archiveHabit.bind(null,x.id)}><button className="text-xs text-muted hover:text-text">Arquivar</button></form><DeleteButton id={x.id} label="hábito" action={deleteHabit}/></div></div>
         <div className="grid grid-cols-7 gap-1.5">{days.map(d=>{const on=set.has(d);return <form key={d} action={toggleHabit.bind(null,x.id,d,on)}><button aria-label={`${d} ${on?'feito':'não feito'}`} className={`flex w-full flex-col items-center gap-1 rounded-lg border py-2 text-[11px] transition active:scale-95 ${on?'border-accent bg-accent text-bg':'border-line text-muted'} ${d===today?'ring-1 ring-muted':''}`}><span>{WD[new Date(d+'T12:00:00Z').getUTCDay()]}</span><span className="text-sm font-semibold">{d.slice(8)}</span></button></form>})}</div></section>})}</div></div>
 }
