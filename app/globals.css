@@ -1,5 +1,5 @@
 @tailwind base;@tailwind components;@tailwind utilities;
-:root{--bg:#030406;--surface:rgba(10,14,22,.62);--surface2:rgba(22,29,40,.58);--line:rgba(174,184,197,.10);--text:#DCE3EC;--muted:#8E99A8;--accent:#DCE3EC}
+:root{--bg:#07111F;--surface:rgba(12,27,43,.88);--surface2:rgba(20,43,59,.78);--line:rgba(91,183,169,.18);--text:#EAF2F6;--muted:#9AAEB8;--accent:#59B6A8}
 [data-env=pessoal]{--bg:#030507;--surface:rgba(9,15,23,.62);--surface2:rgba(20,31,42,.58);--line:rgba(150,185,205,.11);--text:#DCE3EC;--muted:#8E9BA8;--accent:#DCE3EC}
 body{background:var(--bg);color:var(--text)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -63,3 +63,12 @@ div.bg-accent[style*="width"]{animation:growx 1.1s cubic-bezier(.2,.8,.2,1) both
 .rounded-t.bg-accent[style*="height"]{animation:growy 1.1s cubic-bezier(.2,.8,.2,1) both}
 .bg-accent>svg{animation:pop .4s cubic-bezier(.2,.8,.2,1) both}
 aside .text-lg.font-semibold{animation:breathe 6s ease-in-out infinite}
+
+/* JOMA Corporate: referência visual institucional em azul profundo e verde-água, sem reproduzir marcas de terceiros */
+[data-env=corp]{--bg:#07111F;--surface:rgba(12,27,43,.88);--surface2:rgba(20,43,59,.78);--line:rgba(91,183,169,.18);--text:#EAF2F6;--muted:#9AAEB8;--accent:#59B6A8}
+body:has([data-env=corp]){background:#07111F;color:#EAF2F6}
+body:has([data-env=pessoal]){background:#030507;color:#DCE3EC}
+[data-env=corp] button.bg-accent,[data-env=corp] a.bg-accent,[data-env=corp] span.bg-accent{background:linear-gradient(180deg,rgba(89,182,168,.28),rgba(41,119,126,.13))!important;border-color:rgba(89,182,168,.34)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 28px -18px rgba(61,190,170,.55)}
+[data-env=corp] button.bg-accent:hover,[data-env=corp] a.bg-accent:hover{background:linear-gradient(180deg,rgba(89,182,168,.38),rgba(41,119,126,.2))!important;box-shadow:0 12px 34px -16px rgba(61,190,170,.48)}
+[data-env=corp] div.bg-accent{background:linear-gradient(90deg,#287F83,#59B6A8)!important;box-shadow:0 0 16px rgba(89,182,168,.28)}
+[data-env=corp] :focus-visible{outline-color:#59B6A8}
