@@ -63,3 +63,61 @@ div.bg-accent[style*="width"]{animation:growx 1.1s cubic-bezier(.2,.8,.2,1) both
 .rounded-t.bg-accent[style*="height"]{animation:growy 1.1s cubic-bezier(.2,.8,.2,1) both}
 .bg-accent>svg{animation:pop .4s cubic-bezier(.2,.8,.2,1) both}
 aside .text-lg.font-semibold{animation:breathe 6s ease-in-out infinite}
+
+
+/* ===== Identidade JOMA institucional: azul-petróleo, teal e branco ===== */
+:root{
+  --bg:#f3f7f8;
+  --surface:rgba(255,255,255,.94);
+  --surface2:#eaf2f4;
+  --line:rgba(19,69,83,.13);
+  --text:#173744;
+  --muted:#607984;
+  --accent:#087f8c;
+}
+[data-env=pessoal]{
+  --bg:#f5f8fa;
+  --surface:rgba(255,255,255,.96);
+  --surface2:#edf3f6;
+  --line:rgba(24,76,103,.13);
+  --text:#18394b;
+  --muted:#647d8a;
+  --accent:#147f9a;
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(13,133,145,.075),transparent 38%),
+    radial-gradient(ellipse at 88% 8%,rgba(24,83,121,.055),transparent 34%),
+    var(--bg);
+  color:var(--text);
+}
+select option{background:#fff;color:#173744}
+::selection{background:rgba(8,127,140,.18);color:#12313b}
+input:focus,select:focus,textarea:focus{border-color:rgba(8,127,140,.48)!important;box-shadow:0 0 0 4px rgba(8,127,140,.09)}
+button.bg-accent,a.bg-accent,span.bg-accent{
+  background:linear-gradient(135deg,#087f8c 0%,#126b86 55%,#174b70 100%)!important;
+  border:1px solid rgba(8,127,140,.22);
+  color:#fff!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 5px 16px -10px rgba(8,91,112,.55);
+}
+button.bg-accent:hover,a.bg-accent:hover{
+  background:linear-gradient(135deg,#0994a0 0%,#167c99 55%,#1b5d83 100%)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 9px 24px -12px rgba(8,91,112,.55);
+}
+div.bg-accent[style*="width"]{background:linear-gradient(90deg,#21a4a0,#126b86)!important;box-shadow:0 0 14px rgba(8,127,140,.2)}
+span.bg-accent{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 4px 14px -8px rgba(8,91,112,.35)}
+aside.bg-surface,header.bg-surface,nav.bg-surface,[role=dialog].bg-surface,div.fixed.bg-surface{backdrop-filter:blur(18px) saturate(130%)}
+aside,header,nav{border-color:var(--line)!important}
+.rounded-xl{border-radius:1rem}
+a.block.rounded-xl:hover{box-shadow:0 16px 38px -25px rgba(20,78,95,.28);border-color:rgba(8,127,140,.28)}
+details.rounded-xl:hover,section.rounded-xl:hover{border-color:rgba(8,127,140,.23)}
+button:not(.bg-accent):hover{border-color:rgba(8,127,140,.24)}
+:focus-visible{outline-color:#087f8c}
+@keyframes institutional-glow{0%,100%{box-shadow:0 0 0 0 rgba(8,127,140,0)}50%{box-shadow:0 0 0 5px rgba(8,127,140,.045)}}
+[data-env=corp] aside .text-lg.font-semibold{color:#126b86}
+[data-env=pessoal] aside .text-lg.font-semibold{color:#147f9a}
+@media(prefers-reduced-motion:no-preference){
+  button.bg-accent{transition:transform .2s ease,box-shadow .25s ease,filter .25s ease}
+  button.bg-accent:hover{filter:saturate(1.08)}
+  main>*{animation-duration:.48s}
+}
