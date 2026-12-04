@@ -1,8 +1,9 @@
 import {Check} from 'lucide-react'
+import DeleteButton from '@/components/delete-button'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import {inp,F} from '@/components/ticket-card'
-import {addCorpTask,toggleCorpTask} from '@/lib/ticket-actions'
+import {addCorpTask,toggleCorpTask,deleteCorpTask} from '@/lib/ticket-actions'
 import {PRIO,PRIO_COLOR,fmt,todayStr,loadTeam} from '@/lib/tickets'
 type K={id:string;title:string;due_date:string|null;status:string;priority:string;ticket_id:string|null;assignee_id:string|null}
 export default async function Tarefas({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -21,7 +22,7 @@ export default async function Tarefas({searchParams}:{searchParams:Promise<Recor
     <span className={`rounded-md px-2 py-0.5 text-xs ${PRIO_COLOR[t.priority]??''}`}>{PRIO[t.priority]??t.priority}</span>
     {t.ticket_id&&num[t.ticket_id]&&<span className="text-xs text-muted">Chamado #{num[t.ticket_id]}</span>}
     <span className="text-xs text-muted">{names[t.assignee_id??'']??''}</span>
-    {t.due_date&&<span className={`text-xs ${t.due_date<today&&t.status==='aberta'?'text-red-400':'text-muted'}`}>{fmt(t.due_date)}</span>}</form></li>
+    {t.due_date&&<span className={`text-xs ${t.due_date<today&&t.status==='aberta'?'text-red-400':'text-muted'}`}>{fmt(t.due_date)}</span>}</form><div className="flex justify-end px-3 pb-2"><DeleteButton id={t.id} label="tarefa" action={deleteCorpTask}/></div></li>
   const Sec=({title,items,empty}:{title:string;items:K[];empty:string})=><section className="rounded-xl border border-line bg-surface p-4"><h2 className="mb-2 px-3 text-sm font-semibold">{title} ({items.length})</h2>{items.length?<ul>{items.map(t=><Row key={t.id} t={t}/>)}</ul>:<p className="px-3 py-2 text-sm text-muted">{empty}</p>}</section>
   return <div className="space-y-5"><h1 className="text-2xl font-semibold tracking-tight">Tarefas</h1>
     <Erro msg={sp.erro}/>
