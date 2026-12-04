@@ -1,4 +1,5 @@
 import {Check} from 'lucide-react'
+import DeleteButton from '@/components/delete-button'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import Cols from '@/components/cols'
@@ -48,5 +49,5 @@ export default async function Metas({searchParams}:{searchParams:Promise<Record<
           <ul>{[...x.steps].sort((a,b)=>a.position-b.position).map(s=><li key={s.id}><form action={toggleStep.bind(null,s.id,!s.done)}><button className="flex w-full items-center gap-2 py-1.5 text-left text-sm"><span className={`grid size-5 shrink-0 place-items-center rounded border ${s.done?'border-accent bg-accent text-bg':'border-muted'}`}>{s.done&&<Check size={12}/>}</span><span className={s.done?'text-muted line-through':''}>{s.text}</span></button></form></li>)}</ul>
           <form action={addStep.bind(null,x.id)} className="flex gap-2"><input name="text" required placeholder="Nova etapa" className={inp}/><button className="rounded-lg border border-line px-3 text-sm">Adicionar</button></form>
           <div className="flex flex-wrap gap-2">{x.status==='ativa'?<><form action={setGoalStatus.bind(null,x.id,'concluida')}><button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg">Concluir meta</button></form><form action={setGoalStatus.bind(null,x.id,'cancelada')}><button className="rounded-lg border border-line px-4 py-2 text-sm text-muted">Cancelar</button></form></>:<form action={setGoalStatus.bind(null,x.id,'ativa')}><button className="rounded-lg border border-line px-4 py-2 text-sm">Reativar</button></form>}</div>
-          <details className="text-xs text-muted"><summary className="cursor-pointer">Excluir meta</summary><form action={deleteGoal.bind(null,x.id)} className="mt-2"><button className="rounded-lg border border-red-500/40 px-3 py-1.5 text-red-300">Confirmar exclusão</button></form></details></div></details>})}</div></div>
+          <DeleteButton id={x.id} label="meta" action={deleteGoal}/></div></details>})}</div></div>
 }
