@@ -17,11 +17,11 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const {data:ticketRows}=env==='corp'?await sb.from('tickets').select('id,number,title,opened_at,scheduled_date,due_date,status,priority,updated_at,attention,next_action').order('opened_at',{ascending:false}).limit(500):{data:[]}
   const tickets=(ticketRows??[]) as {id:string;number:number;title:string;opened_at:string;scheduled_date:string|null;due_date:string|null;status:string;priority:string;updated_at:string;attention:string|null;next_action:string|null}[]
   const active=tickets.filter(t=>!CLOSED.includes(t.status))
+  const tz='America/Sao_Paulo',now=new Date()
+  const today=now.toLocaleDateString('en-CA',{timeZone:tz})
   const risks=active.filter(t=>(!!t.scheduled_date&&daysTo(t.scheduled_date,t.opened_at.slice(0,10))<7)||(!!t.due_date&&t.due_date<today))
   const stale=active.filter(t=>Date.now()-new Date(t.updated_at).getTime()>3*86400000)
   const alerts=[...risks,...stale.filter(t=>!risks.some(r=>r.id===t.id))].slice(0,5)
-  const tz='America/Sao_Paulo',now=new Date()
-  const today=now.toLocaleDateString('en-CA',{timeZone:tz})
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
   const name=prof?.display_name||user!.email!.split('@')[0]
   const open=all.filter(t=>t.status==='aberta'),done=all.filter(t=>t.status==='concluida')
