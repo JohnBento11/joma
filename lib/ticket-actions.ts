@@ -63,5 +63,6 @@ export async function addComment(ticketId:string,fd:FormData){
   const {sb,user}=await ctx();const body=g(fd,'body');if(!body)return
   const {error}=await sb.from('ticket_comments').insert({ticket_id:ticketId,user_id:user.id,body:body.slice(0,2000)})
   if(error)return fail(error.message)
+  await sb.from('tickets').update({updated_at:new Date().toISOString()}).eq('id',ticketId)
   rv();return clearErro()
 }
