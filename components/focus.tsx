@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import {startFocus,saveFocus} from '@/lib/plan-actions'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 type Cfg={kind:string;activity:string;goal:string;mode:string;focus:number;rest:number;goalId:string;subjectId:string}
 type St={id:string;cfg:Cfg;phase:'focus'|'rest';running:boolean;segStart:number;acc:number;focusMs:number;cycles:number}
 const KEY='joma-focus'

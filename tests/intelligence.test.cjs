@@ -59,3 +59,34 @@ test('nova previsão de liberação de acesso é reconhecida',()=>{
   const a=run({title:'Criação de acesso',equipment:null,description:'O colaborador inicia dia 16.',comments:[comment('Previsão de liberação dia 25.')]})
   assert.equal(a.etaDate,'2026-03-25');assert.match(a.findings[0].action,/acessos/)
 })
+test('corte de transmissão anterior a evento, mesmo se prazo formal foi registrado depois',()=>{
+  const a=run({title:'Rotina de transmissão',equipment:null,description:'A auditoria ocorre dia 23. O sistema fecha dia 18 às 14h; precisamos enviar os dados antes do fechamento.',scheduled_date:'2026-03-23',due_date:'2026-03-23',status:'novo'})
+  assert.equal(a.needDate,'2026-03-18');assert.equal(a.needTime,'14:00');assert.equal(a.level,'critical');assert.doesNotMatch(a.findings.map(f=>f.action).join(' '),/fornecedor|equipamento reserva|compra/)
+})
+test('certificado no notebook não é aquisição de hardware',()=>{
+  const a=run({title:'Renovar certificado digital',equipment:'Notebook',description:'Certificado expira dia 16. A emissão está prevista para dia 25.',due_date:'2026-03-25'})
+  assert.equal(a.needDate,'2026-03-16');assert.equal(a.domain,'Certificados');assert.doesNotMatch(a.findings.map(f=>f.action).join(' '),/fornecedor|equipamento reserva|compra/)
+})
+test('comentário de etapa posterior não apaga marco restritivo da descrição',()=>{
+  const a=run({title:'Acesso à rede',description:'O sistema fecha dia 16 às 10h.',comments:[comment('A reunião é dia 20.')],due_date:'2026-03-20'})
+  assert.equal(a.needDate,'2026-03-16');assert.equal(a.level,'critical')
+})
+test('descrição com tentativa histórica não toma a data passada como necessidade',()=>{
+  const a=run({title:'Acesso ao sistema',description:'Já tentamos no dia 10/03. A auditoria será dia 20/03.',due_date:'2026-03-20'})
+  assert.equal(a.needDate,'2026-03-20')
+})
+test('duplicidade por título semelhante e descrição, sem confundir solicitantes diferentes',()=>{
+  const {similarTicket}=load('lib/ticket-duplicates.ts')
+  const draft={title:'Renovação certificado digital',description:'Certificado expira amanhã',requester_name:'Ana',department:'TI'}
+  assert.equal(similarTicket(draft,{...draft,id:'x',number:1,title:'Renovacao certificado digital'}),true)
+  assert.equal(similarTicket(draft,{...draft,id:'x',number:1,requester_name:'João'}),false)
+  assert.equal(similarTicket(draft,{...draft,id:'x',number:1,title:'Troca de impressora'}),false)
+})
+test('antecedência explícita em dias corridos antes do evento',()=>{
+  const a=run({title:'Preparar integração',equipment:null,description:'O envio deve acontecer 2 dias antes da auditoria dia 22.',due_date:'2026-03-22'})
+  assert.equal(a.needDate,'2026-03-20');assert.equal(a.level,'critical')
+})
+test('janela sem data não inventa data nem recomenda aquisição',()=>{
+  const a=run({title:'Acesso ao sistema',equipment:'Notebook',description:'Precisa liberar o acesso antes do corte de transmissão.',due_date:null})
+  assert.equal(a.needDate,null);assert.equal(a.level,'warning');assert.doesNotMatch(a.findings.map(f=>f.action).join(' '),/fornecedor|equipamento reserva|compra/)
+})

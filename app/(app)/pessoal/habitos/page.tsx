@@ -1,7 +1,7 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import DeleteButton from '@/components/delete-button'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 import {createHabit,toggleHabit,archiveHabit,deleteHabit} from '@/lib/plan-actions'
 import {todayStr,addDays} from '@/lib/tickets'
 type H={id:string;name:string;target_per_week:number}

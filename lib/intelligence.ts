@@ -23,6 +23,10 @@ export type Analysis = {
   leadDays: number | null
   needSource?: string
   etaSource?: string
+  needTime?: string
+  domain?: string
+  evidence?: string
+  leadPolicy?: boolean
 }
 
 type CommentLike = {body: string; created_at: string}
@@ -65,7 +69,7 @@ function resolveDate(day: number, month: number | undefined, year: number | unde
   return d.toISOString().slice(0, 10)
 }
 
-type Hit = {date: string; context: string; after: string}
+type Hit = {date: string; context: string; after: string; time?: string}
 
 /** Encontra datas em um texto e guarda o trecho que vem antes de cada uma (para saber do que ela fala). */
 function findDates(raw: string, anchor: string): Hit[] {
@@ -101,18 +105,19 @@ function findDates(raw: string, anchor: string): Hit[] {
   const hits: Hit[] = []
   let prevEnd = 0
   for (const o of out) {
-    const start = Math.max(prevEnd, o.index - 70)
+    const start = Math.max(prevEnd, o.index - 180)
     // o trecho não atravessa pontuação forte
     const piece = source.slice(start, o.end).split(/[.;!?\n]/).pop() ?? ''
-    const after = source.slice(o.end, Math.min(source.length, o.end+65, out[out.indexOf(o)+1]?.index ?? source.length)).split(/[.;!?\n]/)[0]
-    hits.push({date: o.date, context: piece, after})
+    const after = source.slice(o.end, Math.min(source.length, o.end+120, out[out.indexOf(o)+1]?.index ?? source.length)).split(/[.;!?\n]/)[0]
+    const time = after.match(/^\s*(?:as|ate as|, as|a partir das)\s*(\d{1,2})(?:[:h](\d{2})|h)?\b/)
+    hits.push({date: o.date, context: piece, after, time:time && +time[1]<24 && +(time[2]??0)<60 ? time[1].padStart(2,'0')+':'+(time[2]??'00') : undefined})
     prevEnd = o.end
   }
   return hits
 }
 
 const ARRIVAL = /\b(previsao(?: de entrega| de chegada)?|previst[oa]s?|cheg(?:a|ar|ara|ada|am)|liberacao prevista|previsao de liberacao|previsao de conclusao|conclusao prevista|entrega do fornecedor|prazo de entrega do fornecedor|estimativa|estimad[oa]s?|disponibilidade prevista|transportadora informou|fornecedor informou)\b/g
-const NEED = /\b(entregar|entrega do|entrega de|entrega ao|entregue ao|precis[ao](?:m)?|necessari[oa]|necessidade|deve estar|devem estar|tem que|tem de|admissao|admitid[oa]|inicio|iniciar|inicia|iniciara|comeca|comecara|comecar|entra|ingressa|ingresso|contratacao|novo funcionario|nova funcionaria|pront[oa]s?|instalar|instalad[oa]|configurar|usar|utilizar|evento|reuniao|treinamento|inauguracao)\b/g
+const NEED = /\b(entregar|entrega do|entrega de|entrega ao|entregue ao|precis[ao](?:m)?|necessari[oa]|necessidade|deve estar|devem estar|tem que|tem de|admissao|admitid[oa]|inicio|iniciar|inicia|iniciara|comeca|comecara|comecar|entra|ingressa|ingresso|contratacao|novo funcionario|nova funcionaria|pront[oa]s?|instalar|instalad[oa]|configurar|usar|utilizar|evento|reuniao|treinamento|inauguracao|fechamento|auditoria|transmissao|manutencao|corte|janela|bloqueio|limite|prazo limite|prazo final|envio|enviar|submeter|protocolar|homologacao|publicacao|reuniao|vencimento|expira|expiracao|vencera|renovar|validade|processamento|inicio da rotina)\b/g
 type Role = 'need' | 'arrival' | 'unknown'
 function roleOf(hit: Hit): Role {
   const {context,after} = hit
@@ -122,30 +127,48 @@ function roleOf(hit: Hit): Role {
   const a = [...clause.matchAll(ARRIVAL)].at(-1)
   const n = [...clause.matchAll(NEED)].at(-1)
   if (/\b(sem previsao|previsao cancelada|nao ha previsao|nao tem previsao)\b/.test(clause)) return 'unknown'
+  if (/\b(?:ja (?:tentamos|realizamos|enviamos|ocorreu)|tentativa anterior|ocorreu|foi (?:feito|enviado|aberto|solicitado)|desde|no dia anterior)\b/.test(clause) && !/\b(?:precisa|necessita|ate|prazo|previst[oa]|previsao)\b/.test(clause)) return 'unknown'
+  if (/\b(?:corte|fecha|fechamento|encerra|encerramento|bloqueia|bloqueio|janela|limite|expira|vencimento)\b/.test(clause) && !a) return 'need'
   if (a && (!n || (a.index ?? 0) > (n.index ?? 0))) return 'arrival'
   if (n) return 'need'
   if (/\b(?:para|ate|pro) (?:o )?dia\b/.test(context)) return 'need'
   if (/\b(colaborador[ae]?|funcionario[ae]?)\b/.test(context) && /\b(inicia|comeca|entra|ingressa|precisa)\b/.test(after)) return 'need'
-  if (/^\s*(?:e |sera |esta )?(?:a |o )?(?:admissao|inicio|inauguracao|treinamento)\b/.test(after)) return 'need'
+  if (/^\s*(?:e |sera |esta )?(?:a |o )?(?:admissao|inicio|inauguracao|treinamento|fechamento|auditoria|reuniao|corte|janela|transmissao|manutencao|vencimento|limite)\b/.test(after)) return 'need'
   return 'unknown'
 }
 
 const EQUIPMENT_RE = /\b(notebook|laptop|computador|desktop|pc|maquina|monitor|tela|celular|smartphone|tablet|impressora|headset|fone|mouse|teclado|nobreak|equipamento|dock|webcam)\b/
-const COMPUTER_RE = /\b(notebook|laptop|computador|desktop|pc|maquina)\b/
 
-function backupSuggestion(text: string, needLabel: string, etaLabel: string) {
-  if (/\b(acesso|senha|permissao|credencial|login|conta|usuario)\b/.test(text) && !EQUIPMENT_RE.test(text)) return 'Acione a equipe responsável por acessos e confirme se existe um procedimento temporário autorizado. Não compartilhe credenciais; alinhe a alternativa com o gestor.'
-  if (COMPUTER_RE.test(text)) {
-    return `Providencie agora um equipamento reserva (estoque, remanejado de outro setor ou emprestado) para cobrir de ${needLabel} até ${etaLabel}, e avise o colaborador e o gestor hoje. Se houver outro fornecedor ou item em estoque que chegue antes, vale trocar o pedido.`
+type Domain = 'hardware'|'access'|'certificate'|'network'|'system'|'operation'
+function classify(t: TicketLike): Domain {
+  const primary=normalize([t.title,t.category].filter(Boolean).join(' '))
+  const body=normalize([t.description,t.equipment,t.dependencies].filter(Boolean).join(' '))
+  const detect=(v:string):Domain|null=>{
+    if (/\b(certificado|certificad[oa]s?|ssl|tls|token digital|assinatura digital)\b/.test(v)) return 'certificate'
+    if (/\b(acesso|permissao|permissoes|senha|credencial|login|perfil|autenticacao|usuario)\b/.test(v)) return 'access'
+    if (/\b(rede|vpn|wifi|wi-fi|dns|dhcp|firewall|conectividade|internet|switch)\b/.test(v)) return 'network'
+    if (/\b(sistema|software|protheus|aplicativo|integracao|configuracao|configurar|erro|instalacao|instalar|atualizacao|atualizar|formata[rc]|formatacao|reparo|conserto|manutencao)\b/.test(v)) return 'system'
+    if (EQUIPMENT_RE.test(v) && /\b(compra|aquisicao|entrega|fornecimento|admissao|estoque|emprestimo|substituicao|novo|nova|solicitacao de)\b/.test(v)) return 'hardware'
+    return null
   }
-  if (EQUIPMENT_RE.test(text)) {
-    return `Veja se há um item reserva ou emprestado para cobrir de ${needLabel} até ${etaLabel}, pergunte ao fornecedor se dá para antecipar e avise o solicitante hoje.`
+  return detect(primary) ?? detect(body) ?? 'operation'
+}
+const DOMAIN_LABEL:Record<Domain,string>={hardware:'Entrega física',access:'Acessos e permissões',certificate:'Certificados',network:'Rede e conectividade',system:'Sistemas e configurações',operation:'Rotina operacional'}
+function nextStep(domain:Domain, situation:'conflict'|'dependency'|'near'|'past'='conflict') {
+  const base:Record<Domain,string>={
+    hardware:'Confirme a disponibilidade e a data de entrega. Se não for possível antecipar, avalie um equipamento reserva autorizado.',
+    access:'Valide a aprovação e acione a equipe de acessos; teste a permissão com o solicitante. Use apenas alternativas autorizadas, sem compartilhar credenciais.',
+    certificate:'Confirme validade e requisitos de renovação com o responsável; valide o certificado antes do corte e planeje a reversão.',
+    network:'Acione a infraestrutura, valide as dependências e teste a conectividade antes da janela; combine contingência autorizada.',
+    system:'Acione a equipe do sistema, reproduza o problema e valide a correção ou configuração antes da janela.',
+    operation:'Confirme a etapa que precisa ocorrer antes do compromisso, alinhe o responsável e valide uma alternativa com o solicitante.',
   }
-  return `Acione a equipe responsável para antecipar o atendimento ou combinar uma solução temporária entre ${needLabel} e ${etaLabel}. Avise o solicitante sobre o risco hoje.`
+  return (situation==='past'?'Confirme primeiro se a necessidade já foi atendida. ':situation==='dependency'?'Confirme quem deve liberar a etapa e registre uma previsão. ':'')+base[domain]
 }
 
 const RISK_WORDS = ['atrasad', 'nao chegou', 'sem previsao', 'indisponivel', 'cancelad', 'nao sera possivel', 'urgente', 'bloquead', 'impedid', 'sem equipamento', 'nao conseguimos', 'nao ha estoque', 'sem estoque', 'faltando']
 
+const nearWindow=(date:string|null,today:string)=>!!date&&daysTo(date,today)>=0&&daysTo(date,today)<=1
 const SEVERITY: Record<Level, number> = {critical: 0, warning: 1, info: 2, ok: 3}
 
 export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
@@ -160,22 +183,29 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   // explícita prevalece; ausência de data não apaga uma necessidade antiga.
   let needDate: string | null = t.scheduled_date ?? null
   let needSource = needDate ? 'Data necessária registrada' : undefined
+  let needTime:string|undefined
+  let evidence:string|undefined
+  let revised=false
   let etaDate: string | null = null
   let etaSource: string | undefined
   const sources = [
     ...comments.map(c => ({text:c.body, anchor:localDate(c.created_at), label:'Comentário de '+fmt(localDate(c.created_at))})),
-    {text:fieldsText, anchor:opened, label:'Texto do chamado'},
+    {text:t.description??'', anchor:opened, label:'Descrição do chamado'},
+    {text:[t.title,t.impact,t.dependencies,t.notes,t.attention,t.next_action].filter(Boolean).join('. '), anchor:opened, label:'Outros dados do chamado'},
   ]
   let etaUnknown = false
   const lastText = normalize(comments[0]?.body ?? '')
   const confirmedDelivery = /\b(?:ja |foi )?(?:entregue ao|entregue para|entregue e|atendido|atendida|liberado para|liberado ao|instalado e funcionando|configurado e entregue)\b/.test(lastText) && !/\b(?:nao|ainda|sera|deve|precisa|aguardando|previsao|previsto)\b/.test(lastText)
   for (const source of sources) {
     const hits = findDates(source.text,source.anchor)
-    if (!needDate) {
-      const needs = hits.filter(x => roleOf(x) === 'need')
-      if (needs.length) {
-        needDate = needs.map(x=>x.date).sort()[0]
-        needSource = source.label
+    const needs = hits.filter(x => roleOf(x) === 'need').map(hit=>{const offset=hit.context.match(/\b(\d{1,2})\s+dias?\s+(?:corridos?\s+)?antes\s+(?:d[ao]\s+)?/);return offset?{...hit,date:addDays(hit.date,-Number(offset[1]))}:hit}).sort((a,b)=>a.date.localeCompare(b.date)||(a.time??'23:59').localeCompare(b.time??'23:59'))
+    if (needs.length && !revised) {
+      const candidate=needs[0]
+      const revision=source.label.startsWith('Comentário') && /\b(?:nova data (?:necessaria|de necessidade)|necessidade (?:alterada|reagendada)|reagendad[oa] para|compromisso (?:adiado|remarcado))\b/.test(normalize(source.text))
+      if(revision || !needDate || candidate.date<needDate || (candidate.date===needDate&&candidate.time&&(!needTime||candidate.time<needTime))){
+        needDate=candidate.date;needTime=candidate.time;needSource=source.label
+        evidence=(candidate.context+' '+candidate.after).trim().slice(0,220)
+        if(revision) revised=true
       }
     }
     if (!etaDate && !etaUnknown) {
@@ -190,7 +220,9 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   }
 
   const findings: Finding[] = []
-  const subject = normalize([t.title, t.equipment, t.category, t.description].filter(Boolean).join(' '))
+  const domain=classify(t)
+  const physical=domain==='hardware'
+  const action=(situation:'conflict'|'dependency'|'near'|'past'='conflict')=>nextStep(domain,situation)
   const leadDays = needDate ? daysTo(needDate, opened) : null
   const toNeed = needDate ? daysTo(needDate, today) : null
   const staleDays = daysTo(today, localDate(comments[0]?.created_at && comments[0].created_at > t.updated_at ? comments[0].created_at : t.updated_at))
@@ -199,8 +231,8 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   if (!confirmedDelivery && needDate && toNeed !== null && toNeed < 0) {
     findings.push({
       level: 'critical',
-      title: 'A data em que o colaborador precisava já passou',
-      message: `O colaborador precisava disso em ${dayLabel(needDate)} (há ${plural(-toNeed, 'dia', 'dias')}) e o chamado continua aberto.`,
+      title: 'A necessidade operacional já passou',
+      message: `A necessidade indicada era ${dayLabel(needDate)} (há ${plural(-toNeed, 'dia', 'dias')}) e o chamado continua aberto.`,
       action: 'Confirme com o colaborador se já foi atendido. Se sim, atualize e feche o chamado. Se não, avise o gestor e combine um novo prazo hoje.',
     })
   }
@@ -212,32 +244,32 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
       findings.push({
         level: 'critical',
         title: 'Previsão posterior à necessidade real',
-        message: `O colaborador precisa em ${dayLabel(needDate)}, mas a previsão de chegada é ${dayLabel(etaDate)}. Há risco de ficar ${plural(gap, 'dia', 'dias')} sem atendimento.`,
-        action: backupSuggestion(subject, fmt(needDate), fmt(etaDate)),
+        message: `A necessidade indicada é ${dayLabel(needDate)}, mas a previsão de atendimento é ${dayLabel(etaDate)}. Há risco de ficar ${plural(gap, 'dia', 'dias')} sem atendimento.`,
+        action: action(),
       })
     } else if (gap === 0 || gap === -1) {
       findings.push({
         level: 'warning',
-        title: 'Margem muito curta entre a chegada e o uso',
-        message: `A chegada está prevista para ${dayLabel(etaDate)} e o colaborador precisa em ${dayLabel(needDate)}. Qualquer atraso estoura o prazo.`,
-        action: 'Peça confirmação do fornecedor perto da data e deixe um plano B pronto, como um equipamento reserva.',
+        title: 'Margem muito curta até a necessidade',
+        message: `O atendimento está previsto para ${dayLabel(etaDate)} e a necessidade é em ${dayLabel(needDate)}. Qualquer atraso estoura o prazo.`,
+        action: action('near'),
       })
     } else {
       findings.push({
         level: 'ok',
-        title: 'Chegada dentro do prazo',
-        message: `A chegada está prevista para ${fmt(etaDate)}, ${plural(-gap, 'dia', 'dias')} antes de o colaborador precisar (${fmt(needDate)}).`,
+        title: 'Previsão dentro do prazo',
+        message: `O atendimento está previsto para ${fmt(etaDate)}, ${plural(-gap, 'dia', 'dias')} antes de a necessidade indicada (${fmt(needDate)}).`,
       })
     }
   }
 
-  // C) A previsão de chegada já passou
+  // C) A previsão de atendimento já passou
   if (!confirmedDelivery && etaDate && daysTo(etaDate, today) < 0 && !(needDate && daysTo(etaDate, needDate) > 0)) {
     findings.push({
       level: 'warning',
-      title: 'A previsão de chegada já passou',
+      title: 'A previsão de atendimento já passou',
       message: `A previsão era ${fmt(etaDate)} e o chamado continua aberto.`,
-      action: 'Confirme se chegou. Se chegou, avance o chamado. Se não, cobre o fornecedor e registre a nova previsão em um comentário.',
+      action: action('past'),
     })
   }
 
@@ -250,26 +282,24 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
         message: `O chamado foi aberto em ${dayLabel(opened)}, depois da data em que o colaborador precisa (${dayLabel(needDate)}).`,
         action: 'Confirme a data real com o solicitante e corrija o campo "Data necessária".',
       })
-    } else if (leadDays < LEAD_DAYS_REQUIRED) {
+    } else if (physical && leadDays < LEAD_DAYS_REQUIRED) {
       findings.push({
         level: leadDays <= 3 ? 'critical' : 'warning',
         title: `Aberto com pouca antecedência (${plural(leadDays, 'dia', 'dias')}, o combinado é ${LEAD_DAYS_REQUIRED})`,
-        message: `O chamado foi aberto em ${dayLabel(opened)} para ${dayLabel(needDate)}. Com menos de ${LEAD_DAYS_REQUIRED} dias não sobra prazo normal de compra e entrega.`,
-        action: etaDate
-          ? 'Confira a previsão de chegada e prepare um plano B.'
-          : 'Já pergunte ao fornecedor a previsão de chegada e deixe um equipamento reserva em vista. Avise o solicitante que o prazo foi menor que o combinado.',
+        message: `O chamado foi aberto em ${dayLabel(opened)} para ${dayLabel(needDate)}. A antecedência está abaixo dos ${LEAD_DAYS_REQUIRED} dias adotados para entregas físicas.`,
+        action: action(),
       })
     }
   }
 
   // E) Depende de terceiro, tem data necessária e ninguém registrou previsão
-  const waitingThird = t.status === 'aguardando_terceiro' || /\b(fornecedor|compra|pedido|terceiro)\b/.test(normalize([t.dependencies, t.attention].filter(Boolean).join(' ')))
+  const waitingThird = t.status === 'aguardando_terceiro' || /\b(aguardando|depende|dependemos|aprovacao|liberacao|validacao|precisa autorizar|fornecedor|terceiro|retorno|pendente)\b/.test(normalize([t.description,t.dependencies,t.attention,lastText].filter(Boolean).join(' ')))
   if (!confirmedDelivery && needDate && !etaDate && (waitingThird || etaUnknown) && toNeed !== null && toNeed >= 0 && toNeed <= 10) {
     findings.push({
       level: 'warning',
-      title: 'Depende de terceiro e não há previsão de chegada registrada',
-      message: `O colaborador precisa em ${dayLabel(needDate)} (faltam ${plural(toNeed, 'dia', 'dias')}), e eu não encontrei nenhuma previsão de chegada no chamado.`,
-      action: 'Cobre o fornecedor e registre em um comentário, por exemplo: "Previsão de chegada dia 20/12".',
+      title: 'Dependência sem previsão definida',
+      message: `A necessidade indicada é ${dayLabel(needDate)} (faltam ${plural(toNeed, 'dia', 'dias')}), e eu não encontrei nenhuma previsão de atendimento no chamado.`,
+      action: action('dependency'),
     })
   }
 
@@ -279,7 +309,7 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
       level: 'critical',
       title: 'A data está chegando e o chamado ainda não começou',
       message: `Faltam ${plural(toNeed, 'dia', 'dias')} para ${dayLabel(needDate)} e o status ainda é "${t.status === 'novo' ? 'novo' : 'pendente'}".`,
-      action: 'Assuma o chamado agora e defina a próxima ação.',
+      action: action('near'),
     })
   }
 
@@ -295,11 +325,21 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
     findings.push({
       level: 'critical',
       title: 'Prazo de atendimento posterior à necessidade real',
-      message: `O prazo do chamado é ${fmt(t.due_date)}, mas o colaborador precisa em ${fmt(needDate)}. O prazo registrado não representa a necessidade real.`,
-      action: EQUIPMENT_RE.test(subject) ? 'Verifique estoque ou empréstimo temporário, confirme a previsão e alinhe o atendimento com o solicitante.' : 'Confirme se é possível antecipar o atendimento ou adotar uma alternativa temporária; alinhe com o solicitante.',
+      message: `O prazo do chamado é ${fmt(t.due_date)}, mas a necessidade é em ${fmt(needDate)}. O prazo registrado não representa a necessidade real.`,
+      action: action(),
     })
   }
 
+  // Janelas com horário exigem atuação anterior, mesmo quando a data formal coincide.
+  if (!confirmedDelivery && needDate && needTime && t.due_date && t.due_date>=needDate) findings.push({
+    level:toNeed!==null&&toNeed<=1?'critical':'warning',title:'Janela operacional com horário limite',
+    message:`O texto indica uma janela em ${fmt(needDate)} às ${needTime}. Um prazo registrado somente por dia não garante atendimento antes do corte.`,action:action('near')})
+  const impactText=normalize([t.description,t.impact,lastText].filter(Boolean).join(' '))
+  const blocked=/\b(nao (?:consegue|conseguimos|conseguem|funciona|permite|abre|acessa|pode|foi possivel)|sem (?:acesso|conexao|permissao|internet|sistema)|paralisad[oa]|impossibilitad[oa]|interrompid[oa]|impede|tentamos|tentativas|ja (?:reiniciei|reinstalei|testei|tentou|tentamos)|depende de|aguardando aprovacao)\b/.test(impactText)
+  const undatedWindow=!needDate&&/\b(corte|janela|fechamento|encerramento|transmissao|auditoria|manutencao programada|prazo limite|envio previo)\b/.test(impactText)
+  if(!confirmedDelivery&&undatedWindow)findings.push({level:'warning',title:'Janela operacional sem data confirmada',message:'A descrição menciona um compromisso ou corte operacional, mas não identifiquei com segurança o dia limite.',action:'Confirme com o solicitante a data e o horário de corte, registre a necessidade real e alinhe a execução. '+action('near')})
+  if (!confirmedDelivery && blocked) findings.push({level:toNeed!==null&&toNeed<=3?'critical':'warning',title:'Possível bloqueio de trabalho ou etapa pendente',message:'A descrição relata dificuldade, tentativa anterior ou dependência. Confirme se o impedimento ainda está ativo e qual etapa precisa ser liberada.',action:action('dependency')})
+  if (!confirmedDelivery && nearWindow(needDate,today) && !etaDate && !waitingThird && !blocked && !['novo','pendente'].includes(t.status)) findings.push({level:'warning',title:'Necessidade próxima sem confirmação de atendimento',message:`A necessidade indicada é ${fmt(needDate)}; não há uma previsão confirmada no texto.`,action:action('near')})
   if (confirmedDelivery) findings.push({level:'warning', title:'Atualização indica possível atendimento concluído', message:'O último comentário indica que a entrega ou atendimento já aconteceu, mas o chamado continua aberto.', action:'Confirme com o solicitante se o atendimento foi completo e, se estiver tudo certo, encerre o chamado.'})
 
   // H) Sem atualização
@@ -322,7 +362,7 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
         level: 'warning',
         title: 'O texto indica um possível impedimento',
         message: last ? 'A última atualização indica que algo pode estar travando o atendimento.' : 'A descrição ou observações indicam que algo pode estar travando o atendimento.',
-        action: 'Confirme o impacto no prazo e alinhe uma alternativa com o responsável.',
+        action: action('dependency'),
       })
     }
   }
@@ -331,9 +371,9 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   if (!needDate) {
     findings.push({
       level: 'info',
-      title: 'Não encontrei a data em que o colaborador precisa',
+      title: 'Necessidade sem data confirmada',
       message: 'Não identifiquei uma data de necessidade com segurança no texto. Isso não significa que não exista um prazo operacional.',
-      action: 'Preencha "Data necessária" no chamado para eu acompanhar o prazo e avisar com antecedência.',
+      action: 'Confirme com o solicitante se existe uma data ou janela de necessidade. Registre-a se houver.',
     })
   }
 
@@ -345,11 +385,11 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   let headline: string
   if (hasCritical) headline = findings.find(f => f.level === 'critical')!.title
   else if (hasWarning) headline = findings.find(f => f.level === 'warning')!.title
-  else if (needDate && etaDate) headline = `Tudo certo: chega em ${fmt(etaDate)} e o colaborador precisa em ${fmt(needDate)}.`
+  else if (needDate && etaDate) headline = `Previsão compatível: atendimento em ${fmt(etaDate)} e a necessidade é em ${fmt(needDate)}.`
   else if (needDate && toNeed !== null) headline = `Sem conflito de datas identificado: a necessidade é ${fmt(needDate)} (${toNeed === 0 ? 'hoje' : plural(toNeed, 'dia', 'dias')}).`
   else headline = 'Sem alerta identificado; data de necessidade não confirmada.'
 
-  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource}
+  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource, needTime, evidence, domain:DOMAIN_LABEL[domain], leadPolicy:physical}
 }
 
 /** Compatível com o código antigo: devolve só os alertas (crítico e atenção). */

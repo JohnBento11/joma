@@ -42,3 +42,31 @@ contraste de alertas, indicadores com feedback de pressão, chevron com rotaçã
 curta, abertura de detalhes sutil e sem animação repetitiva na navegação ou
 central de comandos. A interface de trabalho não precisa de animação decorativa
 contínua. Testes de fluidez em dispositivos reais ainda são recomendados.
+
+## Evolução do fluxo de chamados
+
+- A menor necessidade encontrada entre descrição, comentários e campo opcional
+  prevalece (salvo reagendamento explicitamente identificado); cortes e horários
+  são evidenciados. A política de sete dias vale para entrega física, não para
+  acessos, redes, sistemas ou certificados.
+- A classificação é heurística e requer confirmação quando o texto é ambíguo.
+  Não solicita compras por padrão e não envia dados a um provedor de IA.
+- O formulário calcula uma prévia local e bloqueia imediatamente o envio; cada
+  tentativa utiliza um UUID como chave primária já existente em tickets. A
+  restrição de unicidade impede duplicação da mesma tentativa concorrente.
+  Uma resposta incerta pode ser reconsultada com o mesmo UUID. A verificação
+  adicional compara títulos, descrições, solicitante e departamento de até
+  150 chamados abertos na última hora no mesmo workspace. É um aviso, não uma
+  proibição de solicitações distintas; tentativas independentes simultâneas
+  podem passar pela verificação heurística.
+- O quadro organiza os chamados por risco, com 24 cards por página. Os dados
+  de análise são consultados primeiro; checklist e histórico são carregados
+  quando o card é expandido. A conclusão e reabertura usam o status existente
+  e a data de resolução, mantendo histórico.
+- O atalho Alt+N abre o formulário e Alt+F foca a busca; a paleta de comandos
+  direciona a criação ao fluxo protegido.
+- Motion: abertura/saída de conteúdo em 180ms, rotação de chevrons, feedback
+  de pressão e hover somente em dispositivos com ponteiro preciso; as
+  preferências de movimento reduzido são respeitadas. Sem dependência nova.
+- Não requer migração SQL. Testar com uma conta de homologação o fluxo de
+  criação, repetição de tentativa, conclusão/reabertura e RLS.

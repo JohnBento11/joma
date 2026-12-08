@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 import {createSubject} from '@/lib/study-actions'
 import {KINDS,type Subject} from '@/lib/study-types'
 export default async function Materias({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){

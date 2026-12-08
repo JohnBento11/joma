@@ -120,3 +120,20 @@ button.bg-accent:active,a.bg-accent:active{transform:scale(.97)}
 
 /* A central de comandos responde imediatamente ao atalho de teclado. */
 [role=dialog][aria-label="Central de comandos"]{animation:none}
+
+/* Ticket workspace — motion with purpose, no cascading delays. */
+.joma-ticket-card{transition:transform 180ms var(--joma-ease-out),border-color 150ms;min-width:0}
+@media(hover:hover) and (pointer:fine){.joma-ticket-card:hover{transform:translateY(-2px);border-color:#9cc5ca}.joma-press:hover{filter:brightness(.96)}}
+.joma-press{transition:transform 150ms var(--joma-ease-out),background-color 150ms,color 150ms}
+.joma-press:active:not(:disabled){transform:scale(.97)}
+.joma-group{padding:1rem;border:1px solid var(--line);border-radius:1rem;background:color-mix(in srgb,var(--surface2) 55%,var(--bg));animation:rise 180ms var(--joma-ease-out) both}
+.joma-group-heading{display:flex;align-items:center;gap:.75rem;margin-bottom:.85rem;padding-left:.75rem;border-left:3px solid var(--accent)}
+.joma-group-critical .joma-group-heading{border-color:#b8493f}.joma-group-warning .joma-group-heading{border-color:#b77c18}.joma-group-info .joma-group-heading{border-color:#7396a3}.joma-group-closed .joma-group-heading{border-color:#94a3b8}
+.joma-subblock{border:1px solid var(--line);border-radius:.65rem;padding:.75rem;min-width:0}
+.joma-subblock>summary{cursor:pointer;font-size:.875rem;font-weight:600;padding:.15rem 0;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.joma-subblock>summary::-webkit-details-marker{display:none}
+.joma-subblock>summary::after{content:'＋';color:var(--accent);transition:transform 180ms var(--joma-ease-out)}
+.joma-subblock[open]>summary::after{transform:rotate(45deg)}
+.joma-subblock[open]>summary{margin-bottom:.75rem}
+.joma-subblock[open]>*:not(summary){animation:rise 160ms var(--joma-ease-out) both}
+@media(prefers-reduced-motion:reduce){.joma-group,.joma-subblock[open]>*:not(summary){animation:none}.joma-ticket-card,.joma-press,.joma-chevron{transition:none;transform:none!important}}

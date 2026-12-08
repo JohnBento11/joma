@@ -1,6 +1,7 @@
 'use server'
 import {revalidatePath} from 'next/cache'
 import {createClient} from '@/lib/supabase/server'
+import {submitTicket} from '@/lib/ticket-actions'
 import type {Hit} from '@/lib/palette-types'
 type R={ok:boolean;error?:string}
 const NEED='Sessão expirada. Entre de novo.'
@@ -20,10 +21,9 @@ export async function searchAll(env:string,q:string):Promise<Hit[]>{
 }
 async function corpWs(sb:Awaited<ReturnType<typeof createClient>>){const {data,error}=await sb.rpc('my_workspace');return error||!data?null:data as string}
 export async function quickTicket(title:string):Promise<R>{
-  const {sb,user}=await me();if(!user)return {ok:false,error:NEED};const t=title.trim().slice(0,200);if(!t)return {ok:false,error:'Digite um título.'}
-  const ws=await corpWs(sb);if(!ws)return {ok:false,error:'Usuário sem workspace corporativo.'}
-  const {error}=await sb.from('tickets').insert({workspace_id:ws,created_by:user.id,title:t,assignee_id:user.id})
-  if(error)return {ok:false,error:error.message};revalidatePath('/corp','layout');return {ok:true}
+  const fd=new FormData();fd.set('title',title.trim().slice(0,200));fd.set('attempt_id',crypto.randomUUID())
+  const result=await submitTicket(fd)
+  return result.ok?{ok:true}:{ok:false,error:result.error??'Possível duplicidade. Confira o formulário de chamados.'}
 }
 export async function quickTask(env:string,title:string):Promise<R>{
   const {sb,user}=await me();if(!user)return {ok:false,error:NEED};const t=title.trim().slice(0,200);if(!t)return {ok:false,error:'Digite um título.'}

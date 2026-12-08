@@ -1,7 +1,7 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import DeleteButton from '@/components/delete-button'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 import {createRule,updateRule,toggleRule,deleteRule,seedRules,runNow} from '@/lib/automation-actions'
 import {TRIG,ACT,sentence,type Rule} from '@/lib/automation-types'
 import {PRIO} from '@/lib/tickets'

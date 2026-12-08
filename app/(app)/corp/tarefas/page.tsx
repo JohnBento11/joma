@@ -2,7 +2,7 @@ import {Check} from 'lucide-react'
 import DeleteButton from '@/components/delete-button'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 import {addCorpTask,toggleCorpTask,deleteCorpTask} from '@/lib/ticket-actions'
 import {PRIO,PRIO_COLOR,fmt,todayStr,loadTeam} from '@/lib/tickets'
 type K={id:string;title:string;due_date:string|null;status:string;priority:string;ticket_id:string|null;assignee_id:string|null}

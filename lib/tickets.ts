@@ -37,3 +37,5 @@ export async function loadTicketRows(sb:import('@supabase/supabase-js').Supabase
     if(!page||page.length<size)return {data,error:null}
   }
 }
+export type TicketListRow=Omit<Ticket,'checklist'|'events'>
+export const LIST_SELECT='*, comments:ticket_comments(id,body,created_at,user_id)'

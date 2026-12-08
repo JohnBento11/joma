@@ -1,7 +1,7 @@
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import DeleteButton from '@/components/delete-button'
-import {inp,F} from '@/components/ticket-card'
+import {inp,F} from '@/components/form-fields'
 import {createBook,updateBook,deleteBook} from '@/lib/study-actions'
 type B={id:string;title:string;author:string|null;total_pages:number|null;current_page:number;status:string;notes:string|null}
 const ST:Record<string,string>={quero_ler:'Quero ler',lendo:'Lendo',lido:'Lido'}

@@ -4,7 +4,7 @@ import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import DeleteButton from '@/components/delete-button'
 import Editor from '@/components/editor'
-import {inp} from '@/components/ticket-card'
+import {inp} from '@/components/form-fields'
 import {createPage,deletePage,deleteSubject} from '@/lib/study-actions'
 import {KINDS,type Subject} from '@/lib/study-types'
 type Pg={id:string;title:string;content:string;updated_at:string}

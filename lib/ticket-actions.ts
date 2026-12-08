@@ -1,6 +1,8 @@
 'use server'
 import {revalidatePath} from 'next/cache'
 import {createClient} from '@/lib/supabase/server'
+import {similarTicket,type DuplicateCandidate} from '@/lib/ticket-duplicates'
+import {SELECT} from '@/lib/tickets'
 import {fail,clearErro} from '@/lib/flash'
 const rv=()=>['/corp','/corp/chamados','/corp/prazos','/corp/tarefas','/corp/relatorios'].forEach(p=>revalidatePath(p))
 const g=(fd:FormData,k:string)=>{const v=String(fd.get(k)??'').trim();return v||null}
@@ -13,9 +15,53 @@ async function ctx(){
   if(!data)return fail('Usuário sem workspace corporativo.')
   return {sb,user,ws:data as string}
 }
+export async function submitTicket(fd:FormData):Promise<{ok:boolean;error?:string;duplicates?:{id:string;number:number;title:string}[]}>{
+  const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
+  if(!user)return {ok:false,error:'Sessão expirada. Entre novamente.'}
+  const {data:workspace,error:wsError}=await sb.rpc('my_workspace')
+  if(wsError||!workspace)return {ok:false,error:'Não foi possível localizar o workspace.'}
+  const ws=workspace as string
+  const title=g(fd,'title');if(!title)return {ok:false,error:'Informe um título.'}
+  // O UUID da tentativa é a própria chave primária: mesmo dois pedidos concorrentes
+  // não conseguem inserir duas linhas com a mesma chave, sem precisar de migração.
+  const id=g(fd,'attempt_id')
+  if(!id||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return {ok:false,error:'Tentativa inválida. Reabra o formulário.'}
+  const prior=await sb.from('tickets').select('id').eq('id',id).eq('workspace_id',ws).eq('created_by',user.id).maybeSingle()
+  if(prior.error)return {ok:false,error:'Não foi possível verificar a tentativa. Tente novamente.'}
+  if(prior.data){rv();return {ok:true}}
+  const draft={title,description:g(fd,'description'),requester_name:g(fd,'requester_name'),department:g(fd,'department')}
+  if(fd.get('confirm_duplicate')!=='yes'){
+    const recent=await sb.from('tickets').select('id,number,title,description,requester_name,department').eq('workspace_id',ws).not('status','in','(resolvido,cancelado)').gte('opened_at',new Date(Date.now()-60*60*1000).toISOString()).order('opened_at',{ascending:false}).limit(150)
+    if(recent.error)return {ok:false,error:'Não foi possível verificar possíveis duplicatas. Tente novamente.'}
+    const duplicates=(recent.data??[]).filter(row=>similarTicket(draft,row as DuplicateCandidate)).slice(0,3).map(({id,number,title})=>({id,number,title}))
+    if(duplicates.length)return {ok:false,duplicates}
+  }
+  const {error}=await sb.from('tickets').insert({id,workspace_id:ws,created_by:user.id,...draft,equipment:g(fd,'equipment'),category:g(fd,'category'),assignee_id:g(fd,'assignee_id')??user.id,due_date:g(fd,'due_date'),scheduled_date:g(fd,'scheduled_date'),priority:g(fd,'priority')??'media',attention:g(fd,'attention'),impact:g(fd,'impact'),dependencies:g(fd,'dependencies'),next_action:g(fd,'next_action'),est_minutes:n(fd,'est_minutes')})
+  if(error){
+    if(error.code==='23505'){
+      const retry=await sb.from('tickets').select('id').eq('id',id).eq('workspace_id',ws).eq('created_by',user.id).maybeSingle()
+      if(retry.data){rv();return {ok:true}}
+    }
+    return {ok:false,error:error.message}
+  }
+  rv();return {ok:true}
+}
 export async function createTicket(fd:FormData){
-  const {sb,user,ws}=await ctx();const title=g(fd,'title');if(!title)return
-  const {error}=await sb.from('tickets').insert({workspace_id:ws,created_by:user.id,title,description:g(fd,'description'),requester_name:g(fd,'requester_name'),department:g(fd,'department'),equipment:g(fd,'equipment'),category:g(fd,'category'),assignee_id:g(fd,'assignee_id')??user.id,due_date:g(fd,'due_date'),scheduled_date:g(fd,'scheduled_date'),priority:g(fd,'priority')??'media',attention:g(fd,'attention'),impact:g(fd,'impact'),dependencies:g(fd,'dependencies'),next_action:g(fd,'next_action'),est_minutes:n(fd,'est_minutes')})
+  if(!fd.has('attempt_id'))fd.set('attempt_id',crypto.randomUUID())
+  const result=await submitTicket(fd)
+  if(!result.ok)return fail(result.error??'Possível chamado duplicado. Abra o formulário completo para confirmar.')
+  return clearErro()
+}
+export async function getTicketDetails(id:string){
+  const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
+  if(!user)return null
+  const {data,error}=await sb.from('tickets').select(SELECT).eq('id',id).maybeSingle()
+  if(error||!data)return null
+  return data as unknown as import('@/lib/tickets').Ticket
+}
+export async function setTicketResolved(id:string,done:boolean){
+  const {sb,ws}=await ctx()
+  const {error}=await sb.from('tickets').update({status:done?'resolvido':'em_andamento',resolved_at:done?new Date().toISOString():null,updated_at:new Date().toISOString(),needs_review:false}).eq('workspace_id',ws).eq('id',id).in('status',done?['novo','pendente','em_andamento','aguardando_usuario','aguardando_terceiro']:['resolvido'])
   if(error)return fail(error.message)
   rv();return clearErro()
 }
@@ -27,7 +73,7 @@ export async function deleteTicket(id:string){
 }
 export async function updateTicket(id:string,fd:FormData){
   const {sb}=await ctx()
-  const {error}=await sb.from('tickets').update({status:g(fd,'status')??'novo',priority:g(fd,'priority')??'media',due_date:g(fd,'due_date'),...(fd.has('scheduled_date')?{scheduled_date:g(fd,'scheduled_date')}:{ }),assignee_id:g(fd,'assignee_id'),next_action:g(fd,'next_action'),attention:g(fd,'attention'),spent_minutes:n(fd,'spent_minutes'),needs_review:false,updated_at:new Date().toISOString()}).eq('id',id)
+  const {error}=await sb.from('tickets').update({...(fd.has('description')?{description:g(fd,'description')}:{ }),status:g(fd,'status')??'novo',priority:g(fd,'priority')??'media',due_date:g(fd,'due_date'),...(fd.has('scheduled_date')?{scheduled_date:g(fd,'scheduled_date')}:{ }),assignee_id:g(fd,'assignee_id'),next_action:g(fd,'next_action'),attention:g(fd,'attention'),spent_minutes:n(fd,'spent_minutes'),needs_review:false,updated_at:new Date().toISOString()}).eq('id',id)
   if(error)return fail(error.message)
   rv();return clearErro()
 }
@@ -35,11 +81,13 @@ export async function addCheck(ticketId:string,fd:FormData){
   const {sb}=await ctx();const text=g(fd,'text');if(!text)return
   const {error}=await sb.from('ticket_checklist').insert({ticket_id:ticketId,text})
   if(error)return fail(error.message)
+  await sb.from('tickets').update({updated_at:new Date().toISOString()}).eq('id',ticketId)
   rv();return clearErro()
 }
 export async function toggleCheck(id:string,done:boolean){
-  const {sb}=await ctx();const {error}=await sb.from('ticket_checklist').update({done}).eq('id',id)
+  const {sb}=await ctx();const {error,data}=await sb.from('ticket_checklist').update({done}).eq('id',id).select('ticket_id').single()
   if(error)return fail(error.message)
+  if(data)await sb.from('tickets').update({updated_at:new Date().toISOString()}).eq('id',data.ticket_id)
   rv();return clearErro()
 }
 export async function addCorpTask(fd:FormData){
