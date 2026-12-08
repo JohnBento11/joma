@@ -1,0 +1,15 @@
+import Link from 'next/link'
+import {enterpriseContext,enterpriseTickets} from '@/lib/enterprise-server'
+import {metrics,riskCounts} from '@/lib/enterprise'
+import {analyzeTicketQueue} from '@/lib/intelligence'
+import {todayStr,CLOSED} from '@/lib/tickets'
+import {EnterpriseHeader,Metric,Unavailable} from '@/components/enterprise-ui'
+import ExportReport from '@/components/export-report'
+export default async function Page(){
+ const ctx=await enterpriseContext(true);if(!ctx)return <Unavailable message="Visão disponível para gestores e administradores autorizados."/>
+ const {rows,error}=await enterpriseTickets(ctx);if(error)return <Unavailable message="Consulta incompleta; indicadores indisponíveis."/>
+ const today=todayStr(),m=metrics(rows,today),r=riskCounts([...analyzeTicketQueue(rows.filter(t=>!CLOSED.includes(t.status)),today).values()])
+ const report=[['Chamados cadastrados',m.total],['Abertos',m.active],['Vencidos em aberto',m.late],['Resolvidos',m.resolved],['Resolvidos com prazo registrado',m.eligible],['Resolvidos no prazo',m.onTime],['Cumprimento do prazo registrado (%)',m.rate??'Sem dados'],['Tempo médio de resolução (h corridas)',m.avgHours?.toFixed(1)??'Sem dados'],['Risco crítico',r.critical],['Risco de atenção',r.warning],...m.categories.map(([c,n])=>['Categoria: '+c,n]) ] as [string,string|number][]
+ return <div className="space-y-5"><EnterpriseHeader title="Visão executiva" subtitle="Indicadores consolidados do workspace · histórico disponível" ><ExportReport rows={report} date={today}/></EnterpriseHeader><div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Metric label="Em andamento / abertos" value={m.active}/><Metric label="Vencidos em aberto" value={m.late}/><Metric label="Prazo registrado cumprido" value={m.rate===null?'—':m.rate+'%'} detail={m.onTime+' de '+m.eligible+' resolvidos com prazo'}/><Metric label="Resolução média" value={m.avgHours===null?'—':m.avgHours.toFixed(1)+' h'} detail="Horas corridas"/><Metric label="Resolvidos" value={m.resolved}/><Metric label="Requerem ação" value={r.critical}/><Metric label="Acompanhar" value={r.warning}/><Metric label="Total cadastrado" value={m.total}/></div>
+ <section className="rounded-xl border border-line bg-surface p-4"><h2 className="font-semibold">Demandas recorrentes por categoria</h2>{m.categories.map(([c,n])=><div key={c} className="mt-3"><div className="flex justify-between text-sm"><span>{c}</span><span>{n}</span></div><div className="mt-1 h-2 rounded bg-surface2"><div className="h-2 rounded bg-accent" style={{width:(100*n/Math.max(1,m.total))+'%'}}/></div></div>)}{!m.total&&<p className="text-sm text-muted">Sem registros.</p>}</section><p className="text-xs text-muted">Cumprimento do prazo registrado é um indicador aproximado, não SLA contratual homologado. Não considera pausas ou horas úteis. Contagens refletem registros atuais, não histórico de reaberturas.</p><div className="flex flex-wrap gap-4 text-sm text-accent"><Link href="/corp/inteligencia">Central de inteligência →</Link><Link href="/corp/piloto">Resultados do piloto →</Link><Link href="/corp/auditoria">Auditoria →</Link></div></div>
+}

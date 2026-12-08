@@ -4,7 +4,7 @@ import {createClient} from '@/lib/supabase/server'
 import {similarTicket,type DuplicateCandidate} from '@/lib/ticket-duplicates'
 import {SELECT} from '@/lib/tickets'
 import {fail,clearErro} from '@/lib/flash'
-const rv=()=>['/corp','/corp/chamados','/corp/prazos','/corp/tarefas','/corp/relatorios'].forEach(p=>revalidatePath(p))
+const rv=()=>['/corp','/corp/chamados','/corp/prazos','/corp/tarefas','/corp/relatorios','/corp/gestao','/corp/inteligencia','/corp/auditoria'].forEach(p=>revalidatePath(p))
 const g=(fd:FormData,k:string)=>{const v=String(fd.get(k)??'').trim();return v||null}
 const n=(fd:FormData,k:string)=>{const v=Number(fd.get(k));return Number.isFinite(v)&&v>0?v:null}
 async function ctx(){

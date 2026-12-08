@@ -284,3 +284,17 @@ button.bg-accent:active,a.bg-accent:active{transform:scale(.97)}
 .joma-new-ticket-trigger>span>span{width:auto;height:auto;background:transparent;color:#fff}.joma-new-ticket-trigger kbd{color:#e0fcfc}
 .joma-new-ticket-trigger:hover{filter:brightness(.95)}
 @media(min-width:1024px){.opening-film{background-image:url('/media/joma-opening-fullhd30.webp')}}
+
+@media print {
+  aside,nav,header.enterprise-no-print,.enterprise-no-print,body > div > footer {display:none!important}
+  body,main {background:white!important;color:#111!important}
+  main {width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+  main section,main article {break-inside:avoid}
+}
+@media print {
+ .enterprise-shell,.enterprise-shell>div {display:block!important;height:auto!important;overflow:visible!important;padding:0!important}
+ .enterprise-shell>div>header {display:none!important}
+ .enterprise-shell main {overflow:visible!important;height:auto!important}
+}
+
+.joma-font{--font:"Sora Variable",system-ui,sans-serif}

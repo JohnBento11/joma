@@ -39,13 +39,13 @@ export function IntelligenceSummary({analysis:a,compact=false}:{analysis:Analysi
   </div>
 }
 
-export function IntelligenceDetails({analysis:a}:{analysis:Analysis}){
+export function IntelligenceDetails({analysis:a,demo=false}:{analysis:Analysis;demo?:boolean}){
   return <section className="space-y-2">
-    <IntelligenceSummary analysis={a}/>
+    <IntelligenceSummary analysis={demo?{...a,triage:a.triage?{...a.triage,relations:[]}:undefined}:a}/>
     {(a.needSource||a.etaSource)&&<p className="text-xs text-muted">{a.needSource&&`Necessidade: ${a.needSource}. `}{a.etaSource&&`Previsão: ${a.etaSource}.`}</p>}
     {a.domain&&<p className="text-xs font-semibold text-muted">Natureza: {a.domain}</p>}{a.evidence&&<p className="rounded-lg bg-surface2 p-2 text-xs text-muted">Trecho interpretado: “{a.evidence}” · confirme se representa a janela real.</p>}
     {!!a.factors?.length&&<details className="joma-subblock"><summary>Fatores considerados ({a.factors.length})</summary><dl className="mt-2 grid gap-2 sm:grid-cols-2">{a.factors.map((f,i)=><div key={i}><dt className="text-xs font-semibold text-muted">{f.label}</dt><dd className="text-xs leading-relaxed">{f.detail}</dd></div>)}</dl></details>}
-    {!!a.triage?.relations.length&&<div className="rounded-lg bg-surface2 p-3 text-xs"><strong>Chamados possivelmente relacionados</strong><ul className="mt-2 space-y-2">{a.triage.relations.map(r=><li key={r.id}><Link href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} className="font-semibold text-accent">#{r.number} · {r.type==='duplicate'?'Possível duplicidade':'Possível impacto compartilhado'}</Link><p className="text-muted">{r.reason}.</p></li>)}</ul></div>}
+    {!demo&&!!a.triage?.relations.length&&<div className="rounded-lg bg-surface2 p-3 text-xs"><strong>Chamados possivelmente relacionados</strong><ul className="mt-2 space-y-2">{a.triage.relations.map(r=><li key={r.id}><Link href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} className="font-semibold text-accent">#{r.number} · {r.type==='duplicate'?'Possível duplicidade':'Possível impacto compartilhado'}</Link><p className="text-muted">{r.reason}.</p></li>)}</ul></div>}
     {a.findings.length>1&&<details className="joma-subblock"><summary>Outras observações ({a.findings.length-1})</summary><div className="space-y-2">{a.findings.slice(1).map((f,i)=><div key={i} className={`joma-insight joma-insight-${f.level}`}><p className="text-xs font-semibold">{f.title}</p><p className="mt-1 text-xs leading-relaxed text-text">{f.message}</p>{f.action&&<p className="mt-1 text-xs leading-relaxed text-text"><strong>Próxima providência:</strong> {f.action}</p>}</div>)}</div></details>}
     <p className="text-[11px] text-muted">Triagem contextual por regras e evidências; correlações são hipóteses, não causas confirmadas. Não altera chamados automaticamente.</p>
   </section>

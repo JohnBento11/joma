@@ -31,3 +31,6 @@ A cada `git push`, o site atualiza sozinho.
 - iPhone: abra o link do site no Safari → Compartilhar → Adicionar à Tela de Início.
 - Android: Chrome → menu ⋮ → Instalar app.
 - Notebook: Chrome/Edge → ícone de instalar na barra de endereço.
+
+## Enterprise readiness
+Veja [roteiro de piloto e implantação](docs/enterprise-readiness.md). A migração supabase/enterprise.sql exige administrador autorizado e homologação. A demo fictícia está em /demo.

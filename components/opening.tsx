@@ -129,7 +129,7 @@ export default function Opening(){
           <div><div className="opening-kicker"><ShieldCheck size={16} aria-hidden/> AMBIENTE DE TRABALHO</div><h2>Sua próxima decisão<br/>começa agora.</h2><p>Acesse seu espaço de trabalho e veja o que merece atenção.</p></div>
           <Link href="/login" className="opening-cta-button">Entrar no JOMA <ArrowRight size={21} aria-hidden/></Link>
         </motion.div>
-        <footer className="opening-bottom"><span className="opening-bottom-brand">JOMA<span>.</span></span><span>Inteligência que move sua operação.</span><Link href="/login">Acessar ambiente <ArrowUpRight size={14}/></Link></footer>
+        <footer className="opening-bottom"><span className="opening-bottom-brand">JOMA<span>.</span></span><span>Inteligência que move sua operação.</span><Link href="/demo">Demonstração fictícia <ArrowUpRight size={14}/></Link><Link href="/login">Acessar ambiente <ArrowUpRight size={14}/></Link></footer>
       </div>
     </section>
   </main></MotionConfig>

@@ -3,13 +3,13 @@ import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {usePathname,useRouter} from 'next/navigation'
 import {AnimatePresence,motion,MotionConfig} from 'motion/react'
-import {LayoutDashboard,Ticket,CheckSquare,CalendarClock,BarChart3,Users,BookOpen,Library,StickyNote,Target,Repeat,FolderKanban,Calendar,Timer,PanelLeft,LogOut,Settings,MoreHorizontal,Search,Zap} from 'lucide-react'
+import {LayoutDashboard,Ticket,CheckSquare,CalendarClock,BarChart3,Users,BookOpen,Library,StickyNote,Target,Repeat,FolderKanban,Calendar,Timer,PanelLeft,LogOut,Settings,MoreHorizontal,Search,Zap,BrainCircuit,ShieldCheck,ChartNoAxesCombined,Activity} from 'lucide-react'
 import {createClient} from '@/lib/supabase/client'
 import Dock from '@/components/spotify-dock'
 import Palette from '@/components/command-palette'
 type Item=[string,string,React.ElementType]
 const NAV:Record<string,Item[]>={
-  corp:[['','Visão geral',LayoutDashboard],['chamados','Chamados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
+  corp:[['','Visão geral',LayoutDashboard],['chamados','Chamados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['inteligencia','Inteligência',BrainCircuit],['gestao','Gestão',ChartNoAxesCombined],['auditoria','Auditoria',ShieldCheck],['piloto','Piloto',Activity],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
   pessoal:[['','Overview',LayoutDashboard],['caderno','Meu caderno',BookOpen],['materias','Matérias',Library],['livros','Livros',BookOpen],['post-its','Post-its',StickyNote],['metas','Metas',Target],['habitos','Hábitos',Repeat],['projetos','Projetos',FolderKanban],['calendario','Calendário',Calendar],['focus','Focus Engine',Timer]]}
 const MOBILE:Record<string,string[]>={corp:['','chamados','tarefas','prazos'],pessoal:['','caderno','metas','focus']}
 function EnvSwitch({env,id,full,go}:{env:string;id:string;full:boolean;go:(e:string)=>void}){
@@ -26,7 +26,7 @@ export default function Shell({children}:{children:React.ReactNode}){
   const href=(slug:string)=>`/${env}${slug?'/'+slug:''}`
   const link=(on:boolean)=>`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${on?'bg-surface2 text-text':'text-muted hover:bg-surface2/60 hover:text-text'}`
   const navLinks=[...NAV[env].map(([s,l])=>({href:href(s),label:l})),{href:'/configuracoes',label:'Configurações'}]
-  return <MotionConfig reducedMotion="user"><div data-env={env} className="flex h-dvh flex-col text-text md:flex-row">
+  return <MotionConfig reducedMotion="user"><div data-env={env} className="enterprise-shell flex h-dvh flex-col text-text md:flex-row">
     <motion.aside animate={{width:open?248:68}} transition={{duration:.2,ease:[.2,.8,.2,1]}} className="hidden shrink-0 flex-col overflow-hidden border-r border-line bg-surface/90 md:flex">
       <div className="flex h-14 items-center justify-between px-4">{open&&<span className="text-lg font-semibold tracking-tight">JOMA</span>}
         <button aria-label="Recolher menu" onClick={()=>setOpen(!open)} className="rounded-md p-1.5 text-muted hover:text-text"><PanelLeft size={18}/></button></div>
@@ -43,7 +43,7 @@ export default function Shell({children}:{children:React.ReactNode}){
         <span className="rounded-lg bg-surface2 px-3 py-1.5 text-xs font-medium text-muted">Corporativo</span></header>
       {/* Antes: blur + deslize de 0,45s a cada clique. Agora: fade curto, sem filtro pesado. */}
       <main key={path} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8">{children}</main>
-      <Dock/></div>
+      <div className="enterprise-no-print"><Dock/></div></div>
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] md:hidden">
       {MOBILE[env].map(s=>{const [,l,Icon]=NAV[env].find(i=>i[0]===s)!;const on=path===href(s);return <Link key={s} href={href(s)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${on?'text-text':'text-muted'}`}><Icon size={22}/>{l}</Link>})}
       <button onClick={()=>setSheet(true)} className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted"><MoreHorizontal size={22}/>Mais</button></nav>
