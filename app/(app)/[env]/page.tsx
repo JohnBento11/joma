@@ -10,11 +10,14 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const {env}=await params
   const sp=await searchParams
   if(env!=='corp'&&env!=='pessoal')notFound()
-  const sb=await createClient();const {data:{user}}=await sb.auth.getUser()
-  const {data:prof}=await sb.from('profiles').select('display_name').eq('id',user!.id).single()
-  const {data}=await sb.from('tasks').select('id,title,due_date,status').eq('scope',env).order('due_date',{ascending:true,nullsFirst:false}).limit(300)
+  const sb=await createClient();const {data:{session}}=await sb.auth.getSession();const user=session!.user
+  // As 3 consultas rodam ao mesmo tempo (antes eram 4 idas ao banco, uma depois da outra).
+  const [{data:prof},{data},{data:ticketRows}]=await Promise.all([
+    sb.from('profiles').select('display_name').eq('id',user.id).single(),
+    sb.from('tasks').select('id,title,due_date,status').eq('scope',env).order('due_date',{ascending:true,nullsFirst:false}).limit(300),
+    env==='corp'?sb.from('tickets').select('id,number,title,opened_at,scheduled_date,due_date,status,priority,updated_at,attention,next_action').order('opened_at',{ascending:false}).limit(500):Promise.resolve({data:[] as unknown[]})
+  ])
   const all:T[]=data??[]
-  const {data:ticketRows}=env==='corp'?await sb.from('tickets').select('id,number,title,opened_at,scheduled_date,due_date,status,priority,updated_at,attention,next_action').order('opened_at',{ascending:false}).limit(500):{data:[]}
   const tickets=(ticketRows??[]) as {id:string;number:number;title:string;opened_at:string;scheduled_date:string|null;due_date:string|null;status:string;priority:string;updated_at:string;attention:string|null;next_action:string|null}[]
   const active=tickets.filter(t=>!CLOSED.includes(t.status))
   const tz='America/Sao_Paulo',now=new Date()
@@ -25,7 +28,7 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const stale=active.filter(t=>Date.now()-new Date(t.updated_at).getTime()>3*86400000)
   const alerts=[...risks,...stale.filter(t=>!risks.some(r=>r.id===t.id))].slice(0,5)
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
-  const name=prof?.display_name||user!.email!.split('@')[0]
+  const name=prof?.display_name||user.email!.split('@')[0]
   const open=all.filter(t=>t.status==='aberta'),done=all.filter(t=>t.status==='concluida')
   const hoje=open.filter(t=>t.due_date&&t.due_date<=today),outras=open.filter(t=>!hoje.includes(t))
   const late=open.filter(t=>t.due_date&&t.due_date<today).length

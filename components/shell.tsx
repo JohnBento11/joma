@@ -41,7 +41,8 @@ export default function Shell({children}:{children:React.ReactNode}){
         <span className="text-lg font-semibold tracking-tight">JOMA</span>
         <button aria-label="Buscar" onClick={()=>setPal(true)} className="ml-auto rounded-md p-2 text-muted"><Search size={20}/></button>
         <span className="rounded-lg bg-surface2 px-3 py-1.5 text-xs font-medium text-muted">Corporativo</span></header>
-      <motion.main key={path} initial={{opacity:0,y:14,filter:'blur(6px)'}} animate={{opacity:1,y:0,filter:'blur(0px)'}} transition={{duration:.45,ease:[.2,.8,.2,1]}} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8">{children}</motion.main>
+      {/* Antes: blur + deslize de 0,45s a cada clique. Agora: fade curto, sem filtro pesado. */}
+      <motion.main key={path} initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.15,ease:'easeOut'}} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8">{children}</motion.main>
       <Dock/></div>
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] md:hidden">
       {MOBILE[env].map(s=>{const [,l,Icon]=NAV[env].find(i=>i[0]===s)!;const on=path===href(s);return <Link key={s} href={href(s)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${on?'text-text':'text-muted'}`}><Icon size={22}/>{l}</Link>})}
@@ -54,7 +55,7 @@ export default function Shell({children}:{children:React.ReactNode}){
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3"><Link href="/configuracoes" onClick={()=>setSheet(false)} className={link(false)+' min-h-12'}><Settings size={20}/>Configurações</Link><button onClick={out} className={link(false)+' min-h-12'}><LogOut size={20}/>Sair</button></div>
       </motion.div>}
     </AnimatePresence>
-    <motion.div key={env} aria-hidden className="pointer-events-none fixed inset-0 z-[5] bg-bg" initial={{opacity:.75}} animate={{opacity:0}} transition={{duration:.9,ease:'easeOut'}}/>
+    <motion.div key={env} aria-hidden className="pointer-events-none fixed inset-0 z-[5] bg-bg" initial={{opacity:.6}} animate={{opacity:0}} transition={{duration:.35,ease:'easeOut'}}/>
     <Palette env={env} open={pal} onClose={()=>setPal(false)} nav={navLinks}/>
   </div></MotionConfig>
 }

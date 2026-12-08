@@ -1,0 +1,16 @@
+COMO USAR
+Copie o conteudo desta pasta para dentro da pasta do projeto JOMA, aceitando substituir os arquivos que ja existem.
+As pastas aqui espelham as do projeto (app, components, middleware.ts).
+
+SUBSTITUI (4 arquivos):
+  middleware.ts
+  app/globals.css
+  app/(app)/[env]/page.tsx
+  components/shell.tsx
+
+NOVOS (6 arquivos):
+  app/(app)/loading.tsx
+  app/vitrine/page.tsx
+  components/fx/PaineisExpansivos.tsx
+  components/fx/MascaraReveal.tsx
+  components/fx/RodapeJoma.tsx
