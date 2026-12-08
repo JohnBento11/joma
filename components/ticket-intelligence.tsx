@@ -26,7 +26,7 @@ export function IntelligenceSummary({analysis:a,compact=false}:{analysis:Analysi
       <span className="joma-insight-badge ml-auto"><Icon size={13} aria-hidden/>{label}</span>
     </div>
     <p className="mt-2 text-xs leading-relaxed text-text"><strong>Resumo do cenário:</strong> {a.triage?.summary??top?.message??a.headline}</p>
-    {a.triage&&<><p className="mt-2 text-xs leading-relaxed text-text"><strong>Correlação na fila:</strong> {a.triage.correlation}</p>{a.triage.relations.length>0&&<div className="mt-1 flex flex-wrap gap-2">{a.triage.relations.map(r=><Link key={r.id} href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} title={r.reason} className="rounded-md border border-line px-2 py-1 text-xs font-semibold text-accent">Ver #{r.number} ↗</Link>)}</div>}<p className="mt-2 text-xs leading-relaxed text-text"><strong>Alerta:</strong> {a.triage.alert}</p></>}
+    {a.triage&&<>{a.triage.relations.length>0&&<div className="mt-1 flex flex-wrap gap-2">{a.triage.relations.map(r=><Link key={r.id} href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} title={r.reason} className="rounded-md border border-line px-2 py-1 text-xs font-semibold text-accent">Ver #{r.number} ↗</Link>)}</div>}<p className="mt-2 text-xs leading-relaxed text-text"><strong>Alerta:</strong> {a.triage.alert}</p></>}
     {(a.needDate||a.etaDate)&&<div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       {a.needDate&&<span className="joma-date-chip" title={a.needSource}>Necessidade <strong>{fmt(a.needDate)} {a.needTime??''}</strong></span>}
       {a.etaDate&&<span className="joma-date-chip" title={a.etaSource}>Previsão <strong>{fmt(a.etaDate)}</strong></span>}
