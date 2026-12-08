@@ -38,7 +38,7 @@ export default function NewTicketForm({people,userId,today,initialTitle=''}:{peo
   return <section className="rounded-xl border border-line bg-surface">
     <button type="button" className="joma-press flex w-full items-center justify-between gap-3 p-4 text-left" aria-expanded={open} onClick={()=>{if(!lock.current&&!uncertain)setOpen(v=>!v)}}><span className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-lg bg-surface2 text-accent"><Plus size={18}/></span>Novo chamado <kbd className="hidden text-xs font-normal text-muted sm:inline">Alt + N</kbd></span><ChevronDown size={18} className={`joma-chevron ${open?'rotate-180':''}`}/></button>
     {success&&<p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-accent"><CheckCircle2 size={16}/>Chamado criado com sucesso.</p>}
-    <AnimatePresence initial={false}>{open&&<motion.div initial={reduced?false:{opacity:0,y:-5}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:reduced?0:.18,ease:[.23,1,.32,1]}}>
+    <AnimatePresence initial={false}>{open&&<motion.div initial={reduced?false:{opacity:0,y:-14,scale:.985}} animate={{opacity:1,y:0,scale:1}} exit={reduced?{opacity:1}:{opacity:0,y:-10,scale:.99}} transition={{duration:reduced?0:.32,ease:[.23,1,.32,1]}}>
       <form ref={form} onChange={changed} onSubmit={e=>{e.preventDefault();void send()}} className="space-y-4 border-t border-line p-4">
         <fieldset disabled={isSubmitting||uncertain} className="grid gap-3 sm:grid-cols-2">
           <F l="Título *"><input name="title" required maxLength={200} defaultValue={draft.title??''} className={inp}/></F>

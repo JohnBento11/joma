@@ -9,8 +9,9 @@ export async function middleware(req:NextRequest){
   const {data:{session}}=await sb.auth.getSession()
   const user=session?.user
   const p=req.nextUrl.pathname
-  if(!user&&p!=='/login')return NextResponse.redirect(new URL('/login',req.url))
-  if(user&&(p==='/login'||p==='/'))return NextResponse.redirect(new URL('/corp',req.url))
+  if(!user&&p==='/corp')return NextResponse.redirect(new URL('/',req.url))
+  if(!user&&p!=='/login'&&p!=='/')return NextResponse.redirect(new URL('/login',req.url))
+  if(user&&p==='/login')return NextResponse.redirect(new URL('/corp',req.url))
   if(user&&(p==='/pessoal'||p.startsWith('/pessoal/')))return NextResponse.redirect(new URL('/corp',req.url))
   return res
 }

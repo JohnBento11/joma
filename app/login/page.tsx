@@ -1,4 +1,6 @@
 'use client'
+import Link from 'next/link'
+import {ArrowLeft} from 'lucide-react'
 import {useState} from 'react'
 import {useRouter} from 'next/navigation'
 import {createClient} from '@/lib/supabase/client'
@@ -13,8 +15,9 @@ export default function Login(){
   }
   const inp='w-full rounded-lg border border-line bg-surface2 px-3 py-2.5 text-sm outline-none focus:border-muted'
   return <main className="grid min-h-dvh place-items-center p-6"><div className="w-full max-w-sm">
+    <Link href="/" className="mb-5 inline-flex items-center gap-2 text-sm text-muted hover:text-accent"><ArrowLeft size={16}/> Voltar à apresentação</Link>
     <h1 className="text-4xl font-semibold tracking-tight">JOMA</h1>
-    <p className="mb-8 mt-1 text-sm text-muted">Your Personal & Corporate Workspace</p>
+    <p className="mb-8 mt-1 text-sm text-muted">Seu ambiente de trabalho inteligente</p>
     <div className="space-y-3">
       <input className={inp} type="email" placeholder="E-mail" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email"/>
       <input className={inp} type="password" placeholder="Senha (mín. 6 caracteres)" value={pw} onChange={e=>setPw(e.target.value)} autoComplete="current-password" onKeyDown={e=>e.key==='Enter'&&go('in')}/>
