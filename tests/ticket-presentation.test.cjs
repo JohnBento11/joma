@@ -20,3 +20,13 @@ test('full detail retains the complete diagnosis, action and factors',()=>{
   assert.match(html,/Diagnóstico completo com impacto/);assert.match(html,/Não presumir causa comum/);assert.match(html,/Fatores considerados/);assert.match(html,/Rotina operacional/)
   assert.match(html,/Outras observações/)
 })
+
+test('ticket cards explicitly stretch across flex-column lists despite inline-size containment',()=>{
+  const css=fs.readFileSync('app/globals.css','utf8')
+  const cardRules=[...css.matchAll(/\.joma-ticket-card\s*\{([^}]+)\}/g)].map(match=>match[1])
+  const containment=cardRules.find(rule=>/container-type:\s*inline-size/.test(rule))
+  assert.ok(containment,'responsive card has inline-size containment')
+  assert.match(containment,/width:\s*100%\s*[;}]/)
+  assert.match(containment,/align-self:\s*stretch\s*[;}]/)
+  assert.match(containment,/min-inline-size:\s*0\s*[;}]/)
+})

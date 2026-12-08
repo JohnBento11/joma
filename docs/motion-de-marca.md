@@ -10,7 +10,7 @@ e histórico sob demanda. Não introduzir marca/logotipo de terceiros.
 ## Storyboard de seis estados
 | Estado | Entrada/ação | Movimento | Saída/continuidade |
 |---|---|---|---|
-| 1. Chegada | Abrir a página inicial | Primeiro quadro em UHD/HD, texto e marca legíveis | CTA ou rolagem |
+| 1. Chegada | Abrir a página inicial | Primeiro quadro em Full HD/HD, texto e marca legíveis | CTA ou rolagem |
 | 2. Descoberta | Descer de 0% a 32% | O filme avança proporcionalmente, primeiro título sai para cima | Transição reversível |
 | 3. Inteligência | 32% a 68% | Segundo título chega com opacidade e deslocamento; indicador progride | Terceira cena |
 | 4. Clareza | 68% a 100% | Terceiro título entra, vídeo completa a viagem | Seção editorial e CTA |
@@ -23,10 +23,13 @@ e histórico sob demanda. Não introduzir marca/logotipo de terceiros.
 - `app/globals.css`: tokens CSS, contraste de alertas, linha responsiva com
   container query e estados de risco; navegação de métricas em uma única faixa.
 - `components/opening.tsx`: movimento vinculado ao scroll (sem autoplay),
-  UHD 3840×2160 no desktop, versão HD para telas pequenas, economia de dados
-  ou falha de UHD. A fonte original é 1280×720; o upscale Lanczos com
-  sharpen moderado não adiciona detalhes reais. H.264, 24 fps, keyframes
-  a cada 0,5 segundo no UHD e 0,25 no HD, metadados faststart.
+  Full HD 1920×1080 no desktop, HD 1280×720 para telas pequenas, economia
+  de dados ou três buscas de quadro consecutivas acima de 150 ms. A fonte
+  1280×720 a 24 fps foi interpolada por movimento para 30 fps, com Lanczos
+  e nitidez moderada no Full HD. Ambas as versões usam H.264, 300 quadros,
+  keyframes a cada 4 quadros (0,133 s), sem B-frames e faststart. O seek
+  é alinhado ao quadro de 30 fps. O arquivo UHD fica preservado, mas não
+  é baixado pela abertura.
 - `components/ticket-card.tsx`, `ticket-intelligence.tsx` e
   `new-ticket-form.tsx`: abertura em etapas; versão resumida sem caixas
   internas repetidas; todos os fatores ficam disponíveis em Detalhes.
@@ -44,6 +47,7 @@ O arquivo de skill do projeto está em `.agents/skills/motion-de-marca/SKILL.md`
 - [x] Movimentação reversível e alternativa sem animação.
 - [x] Arquivos e parâmetros originais editáveis.
 - [x] Vídeo fornecido pelo proprietário; sem novos materiais de terceiros.
-- [x] Versão 4K ampliada a partir do original; não é captura nativa 4K.
+- [x] Full HD e HD a 30 fps; a interpolação e ampliação não equivalem a uma captura nativa de resolução/quadros superiores.
+- [x] Cards de chamados ocupam a largura da fila, inclusive com container queries.
 - [ ] Confirmar legibilidade e fluidez no dispositivo final do operador
   e nas contas autenticadas (não avaliadas sem credenciais).

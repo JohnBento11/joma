@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {motion,MotionConfig,useMotionValueEvent,useReducedMotion,useScroll,useTransform,type MotionValue} from 'motion/react'
 import {ArrowDown,ArrowUpRight,ArrowRight,ScanLine,CalendarClock,Layers3,ShieldCheck} from 'lucide-react'
-import {scrollToVideoTime,openingQuality} from '@/lib/opening-scroll'
+import {scrollToVideoTime,openingQuality,OPENING_FPS} from '@/lib/opening-scroll'
 import {BRAND_EASE,BRAND_MOTION} from '@/lib/brand-motion'
 
 const chapters=[
@@ -46,7 +46,9 @@ function Film({progress}:{progress:MotionValue<number>}){
   const frame=useRef<number|null>(null)
   const failed=useRef(false)
   const reduced=useReducedMotion()
-  const [source,setSource]=useState<'uhd'|'hd'|null>(null)
+  const [source,setSource]=useState<'fullhd30'|'hd30'|null>(null)
+  const seekStarted=useRef<number|null>(null)
+  const slowSeeks=useRef(0)
   useEffect(()=>{
     if(reduced){setSource(null);return}
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
@@ -58,14 +60,24 @@ function Film({progress}:{progress:MotionValue<number>}){
     const v=video.current
     if(!v||failed.current||reduced||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return
     const time=scrollToVideoTime(latest.current,v.duration)
-    if(Math.abs(v.currentTime-time)>=1/48){try{v.currentTime=time}catch{/* Retry on next scroll or readiness event. */}}
+    if(Math.abs(v.currentTime-time)>=.5/OPENING_FPS){try{seekStarted.current=performance.now();v.currentTime=time}catch{seekStarted.current=null}}
   },[reduced])
   const schedule=useCallback(()=>{if(frame.current===null)frame.current=requestAnimationFrame(seek)},[seek])
+  const onSeeked=useCallback(()=>{
+    const started=seekStarted.current
+    seekStarted.current=null
+    if(source==='fullhd30'&&started!==null){
+      slowSeeks.current=performance.now()-started>150?slowSeeks.current+1:0
+      if(slowSeeks.current>=3){slowSeeks.current=0;setSource('hd30');return}
+    }
+    schedule()
+  },[source,schedule])
+  useEffect(()=>{seekStarted.current=null;slowSeeks.current=0;failed.current=false;video.current?.classList.remove('opening-film-error');schedule()},[source,schedule])
   useMotionValueEvent(progress,'change',value=>{latest.current=value;schedule()})
   useEffect(()=>{latest.current=progress.get();schedule();return()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null}},[progress,schedule])
   return <div className="opening-film">
-    <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='uhd'?"/media/joma-opening-uhd.webp":"/media/joma-opening-hd.webp"} muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
-      onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={schedule} onError={()=>{if(source==='uhd'){failed.current=false;setSource('hd');return}if(source){failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
+    <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='fullhd30'?"/media/joma-opening-fullhd30.webp":"/media/joma-opening-hd.webp"} muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
+      onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={onSeeked} onError={()=>{if(source==='fullhd30'){failed.current=false;setSource('hd30');return}if(source){failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
   </div>
 }
 
