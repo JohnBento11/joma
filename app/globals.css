@@ -226,3 +226,61 @@ button.bg-accent:active,a.bg-accent:active{transform:scale(.97)}
 .opening-scene-0 .opening-title span:nth-child(2){animation-delay:.09s}
 .opening-scene-0 .opening-accent,.opening-scene-0 .opening-description{animation:opening-title-in .56s var(--opening-ease) .16s both}
 @media(prefers-reduced-motion:reduce){.joma-group-heading,.opening-scene-0 .opening-title span,.opening-scene-0 .opening-accent,.opening-scene-0 .opening-description{animation:none}}
+
+/* Motion de marca / workspace: une a apresentação expressiva e a triagem
+   funcional. A cor identifica risco, não o preenchimento de cada bloco. */
+:root{--joma-motion-enter:320ms;--joma-motion-exit:200ms;--joma-motion-press:140ms;--joma-motion-stagger:38ms;--joma-motion-ease:cubic-bezier(.23,1,.32,1)}
+.joma-workspace-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
+.joma-workspace-heading h1{font-size:clamp(1.5rem,2.5vw,2rem);font-weight:680;line-height:1.15}
+.joma-workspace-heading p,.joma-workspace-heading>span{font-size:.8rem;color:var(--muted);margin-top:.35rem}
+.joma-risk-tabs{display:flex;flex-wrap:wrap;gap:.35rem;padding:.35rem 0 .65rem;border-bottom:1px solid var(--line)}
+.joma-risk-tab{display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;border-radius:.6rem;white-space:nowrap;color:var(--muted);font-size:.78rem;font-weight:550;transition:background var(--joma-motion-press),color var(--joma-motion-press)}
+.joma-risk-tab strong{font-size:.75rem;font-variant-numeric:tabular-nums;padding:.08rem .4rem;background:var(--surface2);border-radius:.3rem;color:var(--text)}
+.joma-risk-tab-critical strong{color:#a1362f}.joma-risk-tab-warning strong{color:#95630c}
+.joma-risk-tab.is-active{color:var(--text);background:#e1eeef;box-shadow:inset 0 -2px var(--accent)}.joma-risk-tab:hover{background:var(--surface2)}
+.joma-search-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.65rem}.joma-search-bar>label{flex:1;min-width:min(100%,15rem)}
+.joma-search-bar .joma-filter-block{flex:0 1 auto;min-width:0;padding:.45rem .8rem;border-color:var(--line);background:var(--surface)}
+.joma-search-bar .joma-filter-block[open]{flex-basis:100%;order:4}.joma-search-bar .joma-filter-block>summary{gap:1rem;font-size:.78rem}
+.joma-search-button{padding:.66rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:.65rem;font-size:.8rem;font-weight:600}
+.joma-list-count{font-size:.75rem;color:var(--muted)}
+.joma-group{padding:0;background:transparent;border:0;border-radius:0;animation:workspace-reveal var(--joma-motion-enter) var(--joma-motion-ease) both}
+.joma-group-heading{margin:.25rem 0 .65rem;padding:.25rem 0 .25rem .75rem;border-left-width:2px;font-size:.9rem}
+.joma-ticket-list{display:flex;flex-direction:column;gap:.55rem}
+.joma-ticket-card{container-type:inline-size;background:var(--surface);border:1px solid var(--line);border-radius:.8rem;overflow:hidden;box-shadow:0 1px 3px rgba(24,55,70,.035);transition:box-shadow 180ms var(--joma-motion-ease),border-color 140ms}
+.joma-ticket-card:hover{transform:none;box-shadow:0 4px 18px rgba(24,55,70,.07)}
+.joma-ticket-critical{border-left:3px solid #bb5146}.joma-ticket-warning{border-left:3px solid #bd8726}.joma-ticket-info{border-left:3px solid #7897a3}
+.joma-ticket-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:.75rem;padding:1rem 1.1rem}
+.joma-ticket-meta{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
+.joma-ticket-status{font-weight:600;color:var(--text)}.joma-ticket-priority{color:#98631b;font-weight:600}
+.joma-ticket-title{font-size:.98rem;font-weight:650;line-height:1.4;margin:.3rem 0;overflow-wrap:anywhere}
+.joma-requester{color:var(--muted);font-size:.75rem;overflow-wrap:anywhere}
+.joma-ticket-dates{display:flex;flex-wrap:wrap;gap:.25rem .65rem;margin-top:.4rem;color:var(--muted);font-size:.7rem}.joma-ticket-dates strong{color:var(--text)}
+.joma-ticket-diagnosis{min-width:0;padding-top:.7rem;border-top:1px solid var(--line)}
+.joma-ticket-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem}
+.joma-ticket-command{display:inline-flex;align-items:center;justify-content:flex-start;gap:.4rem;border:1px solid transparent;padding:.48rem .6rem;border-radius:.5rem;color:var(--muted);font-size:.73rem;font-weight:600;white-space:nowrap;transition:background var(--joma-motion-press),transform var(--joma-motion-press) var(--joma-motion-ease);min-height:34px}
+.joma-ticket-command:hover,.joma-ticket-command.is-active{background:var(--surface2);color:var(--accent)}
+.joma-ticket-command:active:not(:disabled){transform:scale(.97)}
+.joma-ticket-complete{color:var(--accent);border-color:var(--line)}
+.joma-scan{font-size:.76rem;line-height:1.45;overflow-wrap:anywhere;--scan-color:#54717c}
+.joma-scan-critical{--scan-color:#a63a33}.joma-scan-warning{--scan-color:#97630a}.joma-scan-ok{--scan-color:#36756b}
+.joma-scan-label{font-size:.69rem;color:var(--scan-color);display:flex;align-items:center;gap:.35rem;font-weight:650}
+.joma-scan-title{margin:.25rem 0;color:var(--text);font-weight:650;line-height:1.35}
+.joma-scan-copy{color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.joma-scan-action{display:flex;align-items:flex-start;gap:.35rem;color:var(--text);margin-top:.4rem;font-size:.73rem}
+.joma-scan-action svg{flex-shrink:0;margin-top:.12rem;color:var(--accent)}
+.joma-scan-action p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.joma-scan-extra{margin-top:.25rem;font-size:.7rem;color:#a63a33}
+.joma-scan-related{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.35rem;font-size:.7rem;color:var(--muted)}
+.joma-radar{box-shadow:none}.joma-radar-list{display:flex;flex-direction:column}
+.joma-radar-item{display:grid;gap:.7rem;padding:.8rem 0;border-bottom:1px solid var(--line);align-items:start}
+.joma-radar-item:last-child{border-bottom:0}
+@container (min-width: 750px){.joma-ticket-row{grid-template-columns:minmax(185px,1fr) minmax(0,1.45fr) auto;gap:1.1rem;align-items:center}.joma-ticket-row-closed{grid-template-columns:1fr auto}.joma-ticket-diagnosis{border-top:0;border-left:1px solid var(--line);padding:0 0 0 1.1rem}.joma-ticket-actions{flex-direction:column;align-items:stretch}.joma-ticket-actions form,.joma-ticket-actions form button{width:100%}}
+@media(min-width:900px){.joma-radar-item{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:1rem}.joma-radar-title{align-self:start}.joma-radar-title .ml-auto{margin-left:0}}
+@media(max-width:640px){.joma-risk-tabs{flex-wrap:nowrap;overflow:auto;scrollbar-width:none}.joma-risk-tabs::-webkit-scrollbar{display:none}.joma-ticket-row{padding:.85rem}.joma-search-bar .joma-filter-block{min-width:0}.joma-ticket-command{min-height:40px}}
+@keyframes workspace-reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.joma-group,.joma-ticket-card,.joma-ticket-command,.joma-risk-tab{animation:none;transition:none;transform:none!important}}
+.joma-new-ticket-closed{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
+.joma-new-ticket-trigger{display:flex;align-items:center;justify-content:space-between;gap:.9rem;background:var(--accent);color:#fff;border-radius:.65rem;padding:.48rem .8rem;font-size:.82rem;min-height:42px;border:1px solid var(--accent)}
+.joma-new-ticket-trigger>span>span{width:auto;height:auto;background:transparent;color:#fff}.joma-new-ticket-trigger kbd{color:#e0fcfc}
+.joma-new-ticket-trigger:hover{filter:brightness(.95)}
+@media(min-width:1024px){.opening-film{background-image:url('/media/joma-opening-uhd.webp')}}

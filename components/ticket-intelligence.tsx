@@ -8,6 +8,18 @@ export function IntelligenceSummary({analysis:a,compact=false}:{analysis:Analysi
   const level=riskKey(a)
   const Icon=level==='critical'?ShieldAlert:level==='warning'?AlertTriangle:level==='info'?Info:CheckCircle2
   const label=a.triage?.classification??(level==='critical'?'Requer ação':level==='warning'?'Acompanhar':level==='info'?'Prazo não confirmado':'Sem alerta identificado')
+  if(compact){
+    const actionable=level==='critical'||level==='warning'||level==='info'
+    const extra=a.findings.find(f=>f!==top&&f.level==='critical')
+    return <div className={`joma-scan joma-scan-${level}`}>
+      <div className="joma-scan-label"><Icon size={14} aria-hidden/><span>{label}</span></div>
+      {actionable&&<><p className="joma-scan-title">{a.headline}</p><p className="joma-scan-copy">{top?.message??a.triage?.summary}</p>
+        {extra&&top?.level!=='critical'&&<p className="joma-scan-extra">{extra.title}</p>}
+        {(a.triage?.nextAction||top?.action)&&<div className="joma-scan-action"><ArrowRight size={14} aria-hidden/><p><strong>Próxima ação</strong> · {a.triage?.nextAction??top?.action}</p></div>}
+      </>}
+      {!!a.triage?.relations.length&&<div className="joma-scan-related"><span>Relacionado:</span>{a.triage.relations.map(r=><Link key={r.id} href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} title={r.reason} className="joma-link font-semibold">#{r.number} ↗</Link>)}</div>}
+    </div>
+  }
   return <div className={`joma-insight joma-insight-${level}`}>
     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
       <Sparkles size={13} aria-hidden/><span>Classificação de inteligência</span>
@@ -29,12 +41,12 @@ export function IntelligenceSummary({analysis:a,compact=false}:{analysis:Analysi
 
 export function IntelligenceDetails({analysis:a}:{analysis:Analysis}){
   return <section className="space-y-2">
-    <h3 className="text-sm font-semibold">Análise completa do JOMA</h3>
+    <IntelligenceSummary analysis={a}/>
     {(a.needSource||a.etaSource)&&<p className="text-xs text-muted">{a.needSource&&`Necessidade: ${a.needSource}. `}{a.etaSource&&`Previsão: ${a.etaSource}.`}</p>}
     {a.domain&&<p className="text-xs font-semibold text-muted">Natureza: {a.domain}</p>}{a.evidence&&<p className="rounded-lg bg-surface2 p-2 text-xs text-muted">Trecho interpretado: “{a.evidence}” · confirme se representa a janela real.</p>}
-    {!!a.factors?.length&&<div className="rounded-lg bg-surface2 p-3"><h4 className="text-xs font-semibold">Fatores considerados</h4><dl className="mt-2 grid gap-2 sm:grid-cols-2">{a.factors.map((f,i)=><div key={i}><dt className="text-xs font-semibold text-muted">{f.label}</dt><dd className="text-xs leading-relaxed">{f.detail}</dd></div>)}</dl></div>}
+    {!!a.factors?.length&&<details className="joma-subblock"><summary>Fatores considerados ({a.factors.length})</summary><dl className="mt-2 grid gap-2 sm:grid-cols-2">{a.factors.map((f,i)=><div key={i}><dt className="text-xs font-semibold text-muted">{f.label}</dt><dd className="text-xs leading-relaxed">{f.detail}</dd></div>)}</dl></details>}
     {!!a.triage?.relations.length&&<div className="rounded-lg bg-surface2 p-3 text-xs"><strong>Chamados possivelmente relacionados</strong><ul className="mt-2 space-y-2">{a.triage.relations.map(r=><li key={r.id}><Link href={`/corp/chamados?ticket=${encodeURIComponent(r.id)}#chamado-${r.id}`} className="font-semibold text-accent">#{r.number} · {r.type==='duplicate'?'Possível duplicidade':'Possível impacto compartilhado'}</Link><p className="text-muted">{r.reason}.</p></li>)}</ul></div>}
-    {a.findings.map((f,i)=><div key={i} className={`joma-insight joma-insight-${f.level}`}><p className="text-xs font-semibold">{f.title}</p><p className="mt-1 text-xs leading-relaxed text-text">{f.message}</p>{f.action&&<p className="mt-1 text-xs leading-relaxed text-text"><strong>Próxima providência:</strong> {f.action}</p>}</div>)}
+    {a.findings.length>1&&<details className="joma-subblock"><summary>Outras observações ({a.findings.length-1})</summary><div className="space-y-2">{a.findings.slice(1).map((f,i)=><div key={i} className={`joma-insight joma-insight-${f.level}`}><p className="text-xs font-semibold">{f.title}</p><p className="mt-1 text-xs leading-relaxed text-text">{f.message}</p>{f.action&&<p className="mt-1 text-xs leading-relaxed text-text"><strong>Próxima providência:</strong> {f.action}</p>}</div>)}</div></details>}
     <p className="text-[11px] text-muted">Triagem contextual por regras e evidências; correlações são hipóteses, não causas confirmadas. Não altera chamados automaticamente.</p>
   </section>
 }

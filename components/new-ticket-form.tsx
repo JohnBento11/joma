@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,useMemo} from 'react'
 import {useRouter} from 'next/navigation'
 import {Plus,Loader2,ChevronDown,AlertTriangle,CheckCircle2} from 'lucide-react'
 import {AnimatePresence,motion,useReducedMotion} from 'motion/react'
+import {BRAND_EASE,BRAND_MOTION,panelEnter,panelVisible,panelExit} from '@/lib/brand-motion'
 import {submitTicket} from '@/lib/ticket-actions'
 import {analyzeTicketFull} from '@/lib/intelligence'
 import {PRIO,type Person} from '@/lib/tickets'
@@ -35,10 +36,10 @@ export default function NewTicketForm({people,userId,today,initialTitle=''}:{peo
     }catch{setUncertain(true);setError('Não foi possível confirmar o envio. Tente novamente: a mesma tentativa não cria outro chamado.')}
     finally{lock.current=false;setSubmitting(false)}
   }
-  return <section className="rounded-xl border border-line bg-surface">
-    <button type="button" className="joma-press flex w-full items-center justify-between gap-3 p-4 text-left" aria-expanded={open} onClick={()=>{if(!lock.current&&!uncertain)setOpen(v=>!v)}}><span className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-lg bg-surface2 text-accent"><Plus size={18}/></span>Novo chamado <kbd className="hidden text-xs font-normal text-muted sm:inline">Alt + N</kbd></span><ChevronDown size={18} className={`joma-chevron ${open?'rotate-180':''}`}/></button>
+  return <section className={open?"rounded-xl border border-line bg-surface":"joma-new-ticket-closed"}>
+    <button type="button" className={open?"joma-press flex w-full items-center justify-between gap-3 p-4 text-left":"joma-new-ticket-trigger joma-press"} aria-expanded={open} onClick={()=>{if(!lock.current&&!uncertain)setOpen(v=>!v)}}><span className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-lg bg-surface2 text-accent"><Plus size={18}/></span>Novo chamado <kbd className="hidden text-xs font-normal text-muted sm:inline">Alt + N</kbd></span><ChevronDown size={18} className={`joma-chevron ${open?'rotate-180':''}`}/></button>
     {success&&<p role="status" className="flex items-center gap-2 px-4 pb-3 text-sm text-accent"><CheckCircle2 size={16}/>Chamado criado com sucesso.</p>}
-    <AnimatePresence initial={false}>{open&&<motion.div initial={reduced?false:{opacity:0,y:-14,scale:.985}} animate={{opacity:1,y:0,scale:1}} exit={reduced?{opacity:1}:{opacity:0,y:-10,scale:.99}} transition={{duration:reduced?0:.32,ease:[.23,1,.32,1]}}>
+    <AnimatePresence initial={false}>{open&&<motion.div initial={reduced?false:panelEnter} animate={panelVisible} exit={reduced?{opacity:1}:{...panelExit,transition:{duration:BRAND_MOTION.panelExit,ease:BRAND_EASE}}} transition={{duration:reduced?0:BRAND_MOTION.panelEnter,ease:BRAND_EASE}}>
       <form ref={form} onChange={changed} onSubmit={e=>{e.preventDefault();void send()}} className="space-y-4 border-t border-line p-4">
         <fieldset disabled={isSubmitting||uncertain} className="grid gap-3 sm:grid-cols-2">
           <F l="Título *"><input name="title" required maxLength={200} defaultValue={draft.title??''} className={inp}/></F>

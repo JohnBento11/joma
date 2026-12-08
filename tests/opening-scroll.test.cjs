@@ -15,3 +15,12 @@ test('out-of-range progress and invalid duration are clamped',()=>{
   for(const d of [NaN,Infinity,0,-1])assert.equal(scrollToVideoTime(.5,d),0)
   assert.equal(scrollToVideoTime(NaN,10),0)
 })
+
+test('UHD desktop, HD constrained devices, static reduced motion',()=>{
+  const {openingQuality}=mod.exports
+  assert.equal(openingQuality({desktop:true,reduced:false}),'uhd')
+  assert.equal(openingQuality({desktop:false,reduced:false}),'hd')
+  assert.equal(openingQuality({desktop:true,reduced:false,saveData:true}),'hd')
+  assert.equal(openingQuality({desktop:true,reduced:false,effectiveType:'3g'}),'hd')
+  assert.equal(openingQuality({desktop:true,reduced:true}),null)
+})

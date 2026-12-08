@@ -1,10 +1,11 @@
 'use client'
 
-import {useCallback,useEffect,useRef} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import Link from 'next/link'
 import {motion,MotionConfig,useMotionValueEvent,useReducedMotion,useScroll,useTransform,type MotionValue} from 'motion/react'
 import {ArrowDown,ArrowUpRight,ArrowRight,ScanLine,CalendarClock,Layers3,ShieldCheck} from 'lucide-react'
-import {scrollToVideoTime} from '@/lib/opening-scroll'
+import {scrollToVideoTime,openingQuality} from '@/lib/opening-scroll'
+import {BRAND_EASE,BRAND_MOTION} from '@/lib/brand-motion'
 
 const chapters=[
   {index:'01',eyebrow:'Uma nova maneira de trabalhar',title:['O futuro da','operação.'],accent:'Começa aqui.',description:'Inteligência e organização para transformar cada chamado em uma decisão mais clara.'},
@@ -45,6 +46,13 @@ function Film({progress}:{progress:MotionValue<number>}){
   const frame=useRef<number|null>(null)
   const failed=useRef(false)
   const reduced=useReducedMotion()
+  const [source,setSource]=useState<'uhd'|'hd'|null>(null)
+  useEffect(()=>{
+    if(reduced){setSource(null);return}
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
+    const desktop=window.matchMedia('(min-width: 1024px)').matches
+    failed.current=false;setSource(openingQuality({desktop,reduced:!!reduced,saveData:connection?.saveData,effectiveType:connection?.effectiveType}))
+  },[reduced])
   const seek=useCallback(()=>{
     frame.current=null
     const v=video.current
@@ -56,8 +64,8 @@ function Film({progress}:{progress:MotionValue<number>}){
   useMotionValueEvent(progress,'change',value=>{latest.current=value;schedule()})
   useEffect(()=>{latest.current=progress.get();schedule();return()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null}},[progress,schedule])
   return <div className="opening-film">
-    <video ref={video} src={reduced?undefined:"/media/joma-opening-hd.mp4"} poster="/media/joma-opening-hd.webp" muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
-      onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={schedule} onError={()=>{failed.current=true;video.current?.classList.add('opening-film-error')}}/>
+    <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='uhd'?"/media/joma-opening-uhd.webp":"/media/joma-opening-hd.webp"} muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
+      onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={schedule} onError={()=>{if(source==='uhd'){failed.current=false;setSource('hd');return}if(source){failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
   </div>
 }
 
@@ -95,17 +103,17 @@ export default function Opening(){
 
     <section id="conheca" className="opening-details">
       <div className="opening-content">
-        <motion.div initial={reduced?false:{opacity:0,y:38}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.3}} transition={{duration:.65,ease:[.23,1,.32,1]}} className="opening-detail-head">
+        <motion.div initial={reduced?false:{opacity:0,y:38}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.3}} transition={{duration:BRAND_MOTION.heroReveal,ease:BRAND_EASE}} className="opening-detail-head">
           <div className="opening-kicker"><span/>O SEU AMBIENTE CORPORATIVO</div>
           <h2>Do chamado à decisão.<br/><em>Sem perder o essencial.</em></h2>
           <p>Uma interface pensada para quem precisa lidar com várias demandas ao mesmo tempo, sem deixar passar informações importantes.</p>
         </motion.div>
-        <div className="opening-feature-grid">{features.map((feature,i)=><motion.article key={feature.number} initial={reduced?false:{opacity:0,y:32}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.2}} transition={{duration:.55,delay:reduced?0:[0,.11,.19][i],ease:[.23,1,.32,1]}} className="opening-feature">
+        <div className="opening-feature-grid">{features.map((feature,i)=><motion.article key={feature.number} initial={reduced?false:{opacity:0,y:32}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.2}} transition={{duration:.55,delay:reduced?0:BRAND_MOTION.heroStagger[i],ease:BRAND_EASE}} className="opening-feature">
           <div className="opening-feature-top"><feature.icon size={30} strokeWidth={1.5} aria-hidden/><span>{feature.number} / 03</span></div>
           <h3>{feature.title}</h3><p>{feature.text}</p>
           <div className="opening-feature-line"/>
         </motion.article>)}</div>
-        <motion.div initial={reduced?false:{opacity:0,y:28}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.3}} transition={{duration:.55,ease:[.23,1,.32,1]}} className="opening-cta">
+        <motion.div initial={reduced?false:{opacity:0,y:28}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.3}} transition={{duration:.55,ease:BRAND_EASE}} className="opening-cta">
           <div><div className="opening-kicker"><ShieldCheck size={16} aria-hidden/> AMBIENTE DE TRABALHO</div><h2>Sua próxima decisão<br/>começa agora.</h2><p>Acesse seu espaço de trabalho e veja o que merece atenção.</p></div>
           <Link href="/login" className="opening-cta-button">Entrar no JOMA <ArrowRight size={21} aria-hidden/></Link>
         </motion.div>
