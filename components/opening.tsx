@@ -55,11 +55,10 @@ function Film({progress}:{progress:MotionValue<number>}){
   const schedule=useCallback(()=>{if(frame.current===null)frame.current=requestAnimationFrame(seek)},[seek])
   useMotionValueEvent(progress,'change',value=>{latest.current=value;schedule()})
   useEffect(()=>{latest.current=progress.get();schedule();return()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null}},[progress,schedule])
-  const scale=useTransform(progress,[0,1],[1.02,1.10])
-  return <motion.div className="opening-film" style={{scale:reduced?1:scale}}>
-    <video ref={video} src={reduced?undefined:"/media/joma-opening.mp4"} poster="/media/joma-opening.webp" muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
+  return <div className="opening-film">
+    <video ref={video} src={reduced?undefined:"/media/joma-opening-hd.mp4"} poster="/media/joma-opening-hd.webp" muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
       onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={schedule} onError={()=>{failed.current=true;video.current?.classList.add('opening-film-error')}}/>
-  </motion.div>
+  </div>
 }
 
 export default function Opening(){
@@ -67,7 +66,6 @@ export default function Opening(){
   const {scrollYProgress}=useScroll({target:track,offset:['start start','end end']})
   const reduced=useReducedMotion()
   const progress=scrollYProgress
-  const filmFade=useTransform(progress,[0,.55,1],[.13,0,.18])
   return <MotionConfig reducedMotion="user"><main className="opening-page">
     <a href="#conheca" className="opening-skip">Pular apresentação</a>
     <h1 className="sr-only">JOMA — Inteligência que move sua operação</h1>
@@ -75,7 +73,6 @@ export default function Opening(){
       <div className="opening-stage">
         <Film progress={progress}/>
         <div className="opening-shade"/>
-        <motion.div className="opening-film-tint" style={{opacity:filmFade}}/>
         <header className="opening-header">
           <Link href="/" aria-label="JOMA, início" className="opening-brand"><span className="opening-brand-mark"><span/><span/><span/></span><span>JOMA<span className="opening-brand-dot">.</span></span></Link>
           <div className="opening-header-center"><span className="opening-online"/> INTELLIGENCE ENGINE</div>

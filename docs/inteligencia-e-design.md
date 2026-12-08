@@ -74,14 +74,14 @@ contínua. Testes de fluidez em dispositivos reais ainda são recomendados.
 ## Abertura cinematográfica (rota pública /)
 
 Vídeo original fornecido pelo proprietário do JOMA. Versão web de 10 segundos
-em H.264, 960 × 540, 24 fps, sem áudio, com quadros-chave a cada 6 frames e
+em H.264, 1280 × 720 (resolução nativa), 24 fps, CRF 15, sem áudio, com quadros-chave a cada 6 frames e
 metadados no início do arquivo para facilitar seeks. A rolagem nativa controla
 o timestamp do vídeo (inclusive no retorno); eventos são coalescidos em
 requestAnimationFrame e o seek seguinte só acontece quando o anterior termina.
 O vídeo não toca automaticamente.
 
 A composição usa três capítulos em sobreposição com opacity/transform, progresso
-por segmento, profundidade de vídeo, revelações e uma seção editorial de
+por segmento, vídeo sem zoom digital adicional, revelações e uma seção editorial de
 recursos. Referência: [choreograph](https://github.com/emilkowalski/skills/blob/f2a50de0df80919bea4a498af1c7d2b38bce5ebf/skills/choreograph/SKILL.md),
 além das referências de motion anteriores. A apresentação é separada do
 dashboard, não intercepta a roda, mantém o CTA de acesso visível, oferece
