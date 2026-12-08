@@ -1,7 +1,7 @@
 export const STATUS:Record<string,string>={novo:'Novo',pendente:'Pendente',em_andamento:'Em andamento',aguardando_usuario:'Aguardando usuário',aguardando_terceiro:'Aguardando terceiro',resolvido:'Resolvido',cancelado:'Cancelado'}
 export const PRIO:Record<string,string>={critica:'Crítica',alta:'Alta',media:'Média',baixa:'Baixa'}
 export const PRIO_RANK:Record<string,number>={critica:0,alta:1,media:2,baixa:3}
-export const PRIO_COLOR:Record<string,string>={critica:'bg-red-500/15 text-red-300',alta:'bg-amber-500/15 text-amber-300',media:'bg-sky-500/15 text-sky-300',baixa:'bg-zinc-500/20 text-zinc-300'}
+export const PRIO_COLOR:Record<string,string>={critica:'bg-red-500/15 text-red-800',alta:'bg-amber-500/15 text-amber-800',media:'bg-sky-500/15 text-sky-800',baixa:'bg-zinc-500/20 text-zinc-700'}
 export const CLOSED=['resolvido','cancelado']
 export type Check={id:string;text:string;done:boolean}
 export type Ev={id:string;kind:string;detail:string|null;created_at:string;user_id:string|null}
@@ -23,3 +23,17 @@ export async function loadTeam(sb:{from:(t:string)=>any}){ // eslint-disable-lin
   return {people,names}
 }
 export const SELECT='*, checklist:ticket_checklist(id,text,done), events:ticket_events(id,kind,detail,created_at,user_id), comments:ticket_comments(id,body,created_at,user_id)'
+
+/** Paginação estável para não esconder chamados mais antigos atrás de um limite de 500. */
+export async function loadTicketRows(sb:import('@supabase/supabase-js').SupabaseClient,select:string,activeOnly=false){
+  const data:unknown[]=[]
+  const size=250
+  for(let offset=0;;offset+=size){
+    let query=sb.from('tickets').select(select)
+    if(activeOnly)query=query.not('status','in','(resolvido,cancelado)')
+    const {data:page,error}=await query.order('opened_at',{ascending:false}).order('id',{ascending:true}).range(offset,offset+size-1)
+    if(error)return {data,error}
+    data.push(...(page??[]))
+    if(!page||page.length<size)return {data,error:null}
+  }
+}

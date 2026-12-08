@@ -9,7 +9,7 @@ import Dock from '@/components/spotify-dock'
 import Palette from '@/components/command-palette'
 type Item=[string,string,React.ElementType]
 const NAV:Record<string,Item[]>={
-  corp:[['','Overview',LayoutDashboard],['chamados','Chamados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
+  corp:[['','Visão geral',LayoutDashboard],['chamados','Chamados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
   pessoal:[['','Overview',LayoutDashboard],['caderno','Meu caderno',BookOpen],['materias','Matérias',Library],['livros','Livros',BookOpen],['post-its','Post-its',StickyNote],['metas','Metas',Target],['habitos','Hábitos',Repeat],['projetos','Projetos',FolderKanban],['calendario','Calendário',Calendar],['focus','Focus Engine',Timer]]}
 const MOBILE:Record<string,string[]>={corp:['','chamados','tarefas','prazos'],pessoal:['','caderno','metas','focus']}
 function EnvSwitch({env,id,full,go}:{env:string;id:string;full:boolean;go:(e:string)=>void}){
@@ -31,7 +31,7 @@ export default function Shell({children}:{children:React.ReactNode}){
       <div className="flex h-14 items-center justify-between px-4">{open&&<span className="text-lg font-semibold tracking-tight">JOMA</span>}
         <button aria-label="Recolher menu" onClick={()=>setOpen(!open)} className="rounded-md p-1.5 text-muted hover:text-text"><PanelLeft size={18}/></button></div>
       <button onClick={()=>setPal(true)} title="Buscar (Ctrl+K)" className={link(false)+' mx-3 mb-2'}><Search size={18} className="shrink-0"/>{open&&<><span className="flex-1 text-left">Buscar</span><kbd className="rounded border border-line px-1.5 text-[10px]">Ctrl K</kbd></>}</button>
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">{NAV[env].map(([s,l,Icon])=><Link key={s} href={href(s)} title={l} className={link(path===href(s))}><Icon size={18} className="shrink-0"/>{open&&l}</Link>)}</nav>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">{NAV[env].map(([s,l,Icon])=><Link key={s} href={href(s)} title={l} aria-current={path===href(s)?'page':undefined} className={link(path===href(s))}><Icon size={18} className="shrink-0"/>{open&&l}</Link>)}</nav>
       <div className="space-y-0.5 border-t border-line p-3">
         <Link href="/configuracoes" title="Configurações" className={link(path==='/configuracoes')}><Settings size={18} className="shrink-0"/>{open&&'Configurações'}</Link>
         <button title="Sair" onClick={out} className={link(false)+' w-full'}><LogOut size={18} className="shrink-0"/>{open&&'Sair'}</button></div>
@@ -42,7 +42,7 @@ export default function Shell({children}:{children:React.ReactNode}){
         <button aria-label="Buscar" onClick={()=>setPal(true)} className="ml-auto rounded-md p-2 text-muted"><Search size={20}/></button>
         <span className="rounded-lg bg-surface2 px-3 py-1.5 text-xs font-medium text-muted">Corporativo</span></header>
       {/* Antes: blur + deslize de 0,45s a cada clique. Agora: fade curto, sem filtro pesado. */}
-      <motion.main key={path} initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.15,ease:'easeOut'}} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8">{children}</motion.main>
+      <main key={path} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-8">{children}</main>
       <Dock/></div>
     <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] md:hidden">
       {MOBILE[env].map(s=>{const [,l,Icon]=NAV[env].find(i=>i[0]===s)!;const on=path===href(s);return <Link key={s} href={href(s)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${on?'text-text':'text-muted'}`}><Icon size={22}/>{l}</Link>})}
@@ -55,7 +55,6 @@ export default function Shell({children}:{children:React.ReactNode}){
         <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3"><Link href="/configuracoes" onClick={()=>setSheet(false)} className={link(false)+' min-h-12'}><Settings size={20}/>Configurações</Link><button onClick={out} className={link(false)+' min-h-12'}><LogOut size={20}/>Sair</button></div>
       </motion.div>}
     </AnimatePresence>
-    <motion.div key={env} aria-hidden className="pointer-events-none fixed inset-0 z-[5] bg-bg" initial={{opacity:.6}} animate={{opacity:0}} transition={{duration:.35,ease:'easeOut'}}/>
     <Palette env={env} open={pal} onClose={()=>setPal(false)} nav={navLinks}/>
   </div></MotionConfig>
 }

@@ -3,7 +3,9 @@ import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import Link from 'next/link'
-import {CLOSED,daysTo,PRIO,PRIO_COLOR} from '@/lib/tickets'
+import {CLOSED,PRIO,PRIO_COLOR,loadTicketRows,type Ticket} from '@/lib/tickets'
+import {ANALYSIS_SELECT,analyzeTicketFull,riskRank,operationalDate,type TicketLike} from '@/lib/intelligence'
+import {IntelligenceSummary} from '@/components/ticket-intelligence'
 import {addTask,toggleTask} from '@/app/actions'
 type T={id:string;title:string;due_date:string|null;status:string}
 export default async function Overview({params,searchParams}:{params:Promise<{env:string}>;searchParams:Promise<Record<string,string|undefined>>}){
@@ -12,21 +14,21 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   if(env!=='corp'&&env!=='pessoal')notFound()
   const sb=await createClient();const {data:{session}}=await sb.auth.getSession();const user=session!.user
   // As 3 consultas rodam ao mesmo tempo (antes eram 4 idas ao banco, uma depois da outra).
-  const [{data:prof},{data},{data:ticketRows}]=await Promise.all([
+  const [{data:prof},{data},{data:ticketRows,error:ticketError}]=await Promise.all([
     sb.from('profiles').select('display_name').eq('id',user.id).single(),
     sb.from('tasks').select('id,title,due_date,status').eq('scope',env).order('due_date',{ascending:true,nullsFirst:false}).limit(300),
-    env==='corp'?sb.from('tickets').select('id,number,title,opened_at,scheduled_date,due_date,status,priority,updated_at,attention,next_action').order('opened_at',{ascending:false}).limit(500):Promise.resolve({data:[] as unknown[]})
+    env==='corp'?loadTicketRows(sb,ANALYSIS_SELECT,true):Promise.resolve({data:[] as unknown[],error:null})
   ])
   const all:T[]=data??[]
-  const tickets=(ticketRows??[]) as {id:string;number:number;title:string;opened_at:string;scheduled_date:string|null;due_date:string|null;status:string;priority:string;updated_at:string;attention:string|null;next_action:string|null}[]
+  const tickets=(ticketRows??[]) as unknown as (TicketLike & Pick<Ticket,'id'|'number'|'priority'>)[]
   const active=tickets.filter(t=>!CLOSED.includes(t.status))
   const tz='America/Sao_Paulo',now=new Date()
   const today=now.toLocaleDateString('en-CA',{timeZone:tz})
-  const openedLocal=(t:{opened_at:string})=>new Date(t.opened_at).toLocaleDateString('en-CA',{timeZone:tz})
-  const leadDays=(t:{scheduled_date:string|null;opened_at:string})=>t.scheduled_date?daysTo(t.scheduled_date,openedLocal(t)):null
-  const risks=active.filter(t=>(leadDays(t)!==null&&leadDays(t)!<7)||(!!t.due_date&&t.due_date<today))
-  const stale=active.filter(t=>Date.now()-new Date(t.updated_at).getTime()>3*86400000)
-  const alerts=[...risks,...stale.filter(t=>!risks.some(r=>r.id===t.id))].slice(0,5)
+  const analyzed=active.map(t=>({t,a:analyzeTicketFull(t,today)})).sort((x,y)=>riskRank(x.a)-riskRank(y.a)||(operationalDate(x.t,x.a)??'9999').localeCompare(operationalDate(y.t,y.a)??'9999'))
+  const critical=analyzed.filter(x=>x.a.level==='critical')
+  const warning=analyzed.filter(x=>x.a.level==='warning')
+  const unknown=analyzed.filter(x=>x.a.level==='ok'&&!x.a.needDate)
+  const alerts=analyzed.filter(x=>x.a.level!=='ok').slice(0,5)
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
   const name=prof?.display_name||user.email!.split('@')[0]
   const open=all.filter(t=>t.status==='aberta'),done=all.filter(t=>t.status==='concluida')
@@ -43,10 +45,16 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
       <p className="text-sm text-muted">{now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:tz})} · {env==='corp'?'Corporativo':'Pessoal'}</p></header>
     <Erro msg={sp.erro}/>
 
-    {env==='corp'&&<section className="space-y-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Atenção operacional</h2><p className="text-xs text-muted">Alertas calculados a partir dos dados registrados nos chamados.</p></div><Link href="/corp/chamados" className="text-xs font-medium text-accent">Ver chamados →</Link></div>
-      <div className="grid grid-cols-3 gap-2"><K n={active.length} l="Chamados abertos"/><K n={risks.length} l="Riscos de prazo" warn/><K n={stale.length} l="Sem atualização há 3+ dias" warn/></div>
-      {alerts.length?<ul className="space-y-2">{alerts.map(t=><li key={t.id} className="rounded-lg bg-surface2 p-3"><div className="flex flex-wrap items-center gap-2"><span className="text-xs text-muted">#{t.number}</span><span className="text-sm font-medium">{t.title}</span><span className={`rounded-md px-2 py-0.5 text-[11px] ${PRIO_COLOR[t.priority]??''}`}>{PRIO[t.priority]??t.priority}</span></div><p className="mt-1 text-xs text-muted">{leadDays(t)!==null&&leadDays(t)!<0?'A data necessária é anterior à abertura do chamado.':leadDays(t)!==null&&leadDays(t)!<7?'Data necessária com menos de 7 dias de antecedência.':t.due_date&&t.due_date<today?'Prazo registrado vencido.':'Chamado sem atualização há mais de 3 dias.'}</p><p className="mt-1 text-xs">{t.attention||t.next_action||'Verificar andamento e confirmar a próxima providência com o responsável.'}</p></li>)}</ul>:<p className="rounded-lg bg-surface2 p-3 text-sm text-muted">Nenhum alerta preventivo identificado nos dados atuais.</p>}
+    {env==='corp'&&<section className="joma-brief space-y-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-accent">Inteligência JOMA · Radar operacional</p><h2 className="mt-1 text-xl font-semibold">O que merece sua atenção</h2><p className="mt-1 text-sm text-muted">Análise automática de descrições, datas e comentários dos chamados.</p></div><Link href="/corp/chamados" className="joma-link text-sm font-semibold text-accent">Ver todos os chamados →</Link></div>
+      {ticketError?<p role="alert" className="joma-insight joma-insight-critical text-sm">Não foi possível consultar os chamados. Atualize a página para obter uma análise confiável.</p>:<>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[{n:active.length,l:'Abertos',risk:''},{n:critical.length,l:'Requerem ação',risk:'critical'},{n:warning.length,l:'Acompanhar',risk:'warning'},{n:unknown.length,l:'Prazo não confirmado',risk:'info'}].map(k=><Link key={k.risk} href={`/corp/chamados?risk=${k.risk}`} className={`joma-metric joma-metric-${k.risk||'all'}`}><span className="text-xs font-medium">{k.l}</span><strong className="block text-3xl tabular-nums">{k.n}</strong></Link>)}</div>
+      {alerts.length?<ul className="grid gap-3 xl:grid-cols-2">{alerts.map(({t,a})=><li key={t.id} className="rounded-xl border border-line bg-surface p-3">
+        <Link href={`/corp/chamados?ticket=${encodeURIComponent(t.id)}#chamado-${t.id}`} className="joma-link mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold"><span className="text-xs font-normal text-muted">#{t.number}</span><span>{t.title}</span><span className={`rounded-md px-2 py-0.5 text-[11px] ${PRIO_COLOR[t.priority]??''}`}>{PRIO[t.priority]??t.priority}</span><span className="ml-auto text-xs text-accent">Ver →</span></Link>
+        <IntelligenceSummary analysis={a} compact/>
+      </li>)}</ul>:<p className="rounded-lg bg-surface2 p-3 text-sm text-muted">Nenhum alerta de risco identificado nos chamados carregados. {unknown.length>0?'Há chamados sem data de necessidade confirmada.':'Acompanhe novas atualizações.'}</p>}
+      {critical.length+warning.length>5&&<Link href="/corp/chamados?ord=risco" className="text-sm font-semibold text-accent">Ver mais {critical.length+warning.length-5} chamado(s) que precisam de atenção →</Link>}
+      </>}
     </section>}
     <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4"><K n={open.length} l="Tarefas abertas"/><K n={hoje.length} l="Para hoje ou atrasadas"/><K n={late} l="Atrasadas" warn/><K n={done.length} l="Concluídas"/></div>
     <form action={addTask.bind(null,env)} className="flex flex-wrap gap-2">

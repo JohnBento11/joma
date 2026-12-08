@@ -87,3 +87,36 @@ div.bg-accent[style*="width"]{animation:growx .6s ease-out both}
 /* Diferenciação sutil entre ambientes, sem misturar suas áreas */
 [data-env=corp] .bg-accent{--tw-bg-opacity:1}
 [data-env=pessoal] :focus-visible{outline-color:#087F91}
+
+/* JOMA | Design engineering: feedback curto, estável e acessível. */
+:root{--joma-ease-out:cubic-bezier(.23,1,.32,1);--joma-fast:150ms}
+.joma-brief{box-shadow:0 8px 30px rgba(24,55,70,.045);border-top:3px solid var(--accent)}
+.joma-metric{display:block;min-width:0;padding:.85rem 1rem;background:var(--surface2);border:1px solid var(--line);border-radius:.85rem;color:var(--text);transition:border-color var(--joma-fast),transform var(--joma-fast) var(--joma-ease-out)}
+.joma-metric-critical{background:#fff2f0;color:#982e29;border-color:#f2d1cc}
+.joma-metric-warning{background:#fff8e8;color:#80500b;border-color:#f2e0b2}
+.joma-metric-info{background:#eef5f7;color:#355b6a}
+.joma-selected{outline:2px solid var(--accent);outline-offset:2px}
+.joma-insight{border:1px solid #d5e8e8;background:#f0f8f7;color:#176459;border-radius:.75rem;padding:.75rem;overflow-wrap:anywhere}
+.joma-insight-critical{background:#fff4f2;border-color:#f0d0cc;color:#922d29}
+.joma-insight-warning{background:#fff9ec;border-color:#f1e1b8;color:#80500b}
+.joma-insight-info{background:#f0f5f7;border-color:#d8e6eb;color:#355b6a}
+.joma-insight-badge{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .5rem;border:1px solid currentColor;border-radius:999px;font-size:.65rem}
+.joma-date-chip{padding:.2rem .5rem;border-radius:.4rem;background:rgba(255,255,255,.75);color:var(--text)}
+.joma-ticket{scroll-margin-top:1rem;align-self:start;box-shadow:0 2px 8px rgba(24,55,70,.035)}
+.joma-ticket:target{outline:2px solid var(--accent);outline-offset:3px}
+.joma-chevron{transition:transform 180ms var(--joma-ease-out)}
+.joma-ticket[open] .joma-chevron{transform:rotate(180deg)}
+.joma-link{transition:color var(--joma-fast)}
+@media (hover:hover) and (pointer:fine){.joma-metric:hover{border-color:var(--accent)}.joma-link:hover{color:var(--accent)}}
+.joma-metric:active{transform:scale(.98)}
+/* Evitar movimento repetitivo e saltos de layout nas operações frequentes. */
+aside nav a{animation:none}
+aside nav a:hover{transform:none}
+details[open]>*:not(summary){animation:rise 180ms var(--joma-ease-out) both}
+button.bg-accent,a.bg-accent{transition:transform var(--joma-fast) var(--joma-ease-out),background-color var(--joma-fast)}
+button.bg-accent:hover,a.bg-accent:hover{transform:none}
+button.bg-accent:active,a.bg-accent:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){.joma-metric:active,button.bg-accent:active,a.bg-accent:active{transform:none}.joma-chevron{transition:none}}
+
+/* A central de comandos responde imediatamente ao atalho de teclado. */
+[role=dialog][aria-label="Central de comandos"]{animation:none}

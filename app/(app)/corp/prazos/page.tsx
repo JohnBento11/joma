@@ -1,19 +1,22 @@
+import {analyzeTicketFull,operationalDate,riskRank} from '@/lib/intelligence'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import TicketCard from '@/components/ticket-card'
-import {type Ticket,CLOSED,PRIO_RANK,todayStr,addDays,loadTeam,SELECT} from '@/lib/tickets'
+import {type Ticket,CLOSED,PRIO_RANK,todayStr,addDays,loadTeam,SELECT,loadTicketRows} from '@/lib/tickets'
 export default async function Prazos({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const sp=await searchParams
   const sb=await createClient()
   await sb.rpc('run_automations')
-  const {data}=await sb.from('tickets').select(SELECT).limit(500)
-  const open=((data??[]) as unknown as Ticket[]).filter(t=>!CLOSED.includes(t.status))
-    .sort((a,b)=>(a.due_date??'9999').localeCompare(b.due_date??'9999')||PRIO_RANK[a.priority]-PRIO_RANK[b.priority])
+  const {data,error}=await loadTicketRows(sb,SELECT,true)
   const {people,names}=await loadTeam(sb);const today=todayStr(),tom=addDays(today,1),w=addDays(today,7)
+  const open=((data??[]) as unknown as Ticket[]).filter(t=>!CLOSED.includes(t.status))
+  const analysis=new Map(open.map(t=>[t.id,analyzeTicketFull(t,today)]))
+  const date=(t:Ticket)=>operationalDate(t,analysis.get(t.id)!)
+  open.sort((a,b)=>riskRank(analysis.get(a.id)!)-riskRank(analysis.get(b.id)!)||(date(a)??'9999').localeCompare(date(b)??'9999')||PRIO_RANK[a.priority]-PRIO_RANK[b.priority])
   const groups:[string,Ticket[]][]=[
-    ['Vencidos',open.filter(t=>t.due_date&&t.due_date<today)],['Vencem hoje',open.filter(t=>t.due_date===today)],['Vencem amanhã',open.filter(t=>t.due_date===tom)],
-    ['Próximos sete dias',open.filter(t=>t.due_date&&t.due_date>tom&&t.due_date<=w)],['Depois disso',open.filter(t=>t.due_date&&t.due_date>w)],['Sem prazo definido',open.filter(t=>!t.due_date)]]
-  return <div className="space-y-6"><h1 className="text-2xl font-semibold tracking-tight">Prazos</h1><Erro msg={sp.erro}/>
+    ['Vencidos',open.filter(t=>date(t)&&date(t)!<today)],['Vencem hoje',open.filter(t=>date(t)===today)],['Vencem amanhã',open.filter(t=>date(t)===tom)],
+    ['Próximos sete dias',open.filter(t=>date(t)&&date(t)!>tom&&date(t)!<=w)],['Depois disso',open.filter(t=>date(t)&&date(t)!>w)],['Sem prazo definido',open.filter(t=>!date(t))]]
+  return <div className="space-y-6"><h1 className="text-2xl font-semibold tracking-tight">Prazos</h1><p className="text-sm text-muted">Agrupado pela data mais próxima: necessidade identificada no texto ou prazo de atendimento.</p><Erro msg={sp.erro}/>{error&&<p role="alert" className="joma-insight joma-insight-critical">Não foi possível consultar os chamados.</p>}
     {groups.map(([title,items])=><section key={title}><h2 className="mb-2 text-sm font-semibold">{title} <span className="font-normal text-muted">({items.length})</span></h2>
-      {items.length?<div className="grid gap-3 2xl:grid-cols-2">{items.map(t=><TicketCard key={t.id} t={t} today={today} names={names} people={people}/>)}</div>:<p className="text-sm text-muted">Nada aqui.</p>}</section>)}</div>
+      {items.length?<div className="grid gap-3 2xl:grid-cols-2">{items.map(t=><TicketCard key={t.id} t={t} analysis={analysis.get(t.id)} today={today} names={names} people={people}/>)}</div>:<p className="text-sm text-muted">Nada aqui.</p>}</section>)}</div>
 }
