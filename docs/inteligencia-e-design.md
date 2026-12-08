@@ -116,3 +116,28 @@ Continua sendo um motor determinístico de regras contextuais, com cobertura
 limitada a padrões de linguagem previstos e sem um LLM generativo. Não envia
 descrições, comentários ou dados corporativos a APIs de IA externas; a
 consulta continua sob RLS. Nenhuma migração de banco é necessária.
+
+## Diagnóstico contextual e central de acompanhamento
+
+O resumo considera a natureza técnica, impacto e dependências explícitos,
+sinais no relato, estado do atendimento, responsável, sinalizações e
+movimentação recente. A análise não corta a descrição antes de procurar
+sintomas; somente o trecho exibido é resumido. Uma espera posterior por
+retorno não apaga um bloqueio anterior sem confirmação de normalização.
+Solicitações comuns sem janela operacional não são classificadas como
+"Prazo não confirmado" só por não terem uma data de necessidade. Os filtros
+e totais do dashboard usam a mesma classificação.
+
+Em **Atualizações**, no card de cada chamado, a equipe pode registrar
+andamento, alterar status ativo e próxima ação, recarregar os dados e
+consultar a linha do tempo de comentários e eventos. A análise é recalculada
+na revalidação de Chamados, Prazos e Radar. O fluxo de conclusão/reabertura
+continua separado. As atualizações persistem em ticket_comments; a mesma
+tentativa reutiliza o UUID para impedir duplicação. A atualização de status
+e próxima ação compara a versão updated_at para evitar sobrescrever uma
+alteração concorrente. As ações confirmam o workspace e usam as políticas
+existentes. A listagem consulta somente os oito eventos recentes por
+chamado; a linha do tempo completa é carregada sob demanda. Sem migração SQL.
+
+A interpretação permanece baseada em regras contextuais, e não em um modelo
+generativo. Não há transferência de chamados para provedores de IA externos.

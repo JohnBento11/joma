@@ -1,4 +1,4 @@
-import {analyzeTicketQueue,riskRank,operationalDate} from '@/lib/intelligence'
+import {analyzeTicketQueue,riskRank,riskKey,operationalDate} from '@/lib/intelligence'
 import {createClient} from '@/lib/supabase/server'
 import TicketCard from '@/components/ticket-card'
 import {inp,F} from '@/components/form-fields'
@@ -20,7 +20,7 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
   const st=sp.status??(sp.ticket?'todos':'abertos'),pr=sp.prio??'',rs=sp.resp??'',ord=sp.ord??'risco',q=(sp.q??'').trim().toLowerCase()
   let list=all.filter(t=>st==='abertos'?!CLOSED.includes(t.status):st==='todos'?true:t.status===st)
   if(sp.ticket)list=list.filter(t=>t.id===sp.ticket)
-  if(risk)list=list.filter(t=>!CLOSED.includes(t.status)&&(risk==='info'?!analysis.get(t.id)!.needDate&&analysis.get(t.id)!.level==='ok':risk==='ok'?analysis.get(t.id)!.level==='ok'&&!!analysis.get(t.id)!.needDate:analysis.get(t.id)!.level===risk))
+  if(risk)list=list.filter(t=>!CLOSED.includes(t.status)&&riskKey(analysis.get(t.id)!)===risk)
   if(pr)list=list.filter(t=>t.priority===pr)
   if(rs)list=list.filter(t=>t.assignee_id===(rs==='me'?user!.id:rs))
   if(q)list=list.filter(t=>[t.title,t.requester_name,t.description,t.equipment,t.department,String(t.number)].some(v=>(v??'').toLowerCase().includes(q)))
@@ -32,14 +32,14 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
     responsavel:(a,b)=>(names[a.assignee_id??'']??'zz').localeCompare(names[b.assignee_id??'']??'zz'),
     status:(a,b)=>a.status.localeCompare(b.status)}
   list.sort(cmp[ord]??cmp.risco)
-  const group=(t:Ticket)=>CLOSED.includes(t.status)?'closed':analysis.get(t.id)!.level==='critical'?'critical':analysis.get(t.id)!.level==='warning'?'warning':!analysis.get(t.id)!.needDate?'info':'ok'
+  const group=(t:Ticket)=>CLOSED.includes(t.status)?'closed':riskKey(analysis.get(t.id)!)
   const groups=[{key:'critical',title:'Requerem ação',desc:'Priorize os riscos e bloqueios identificados'},{key:'warning',title:'Acompanhar',desc:'Pendências que exigem atenção'},{key:'info',title:'Prazo não confirmado',desc:'Confira a necessidade real'},{key:'ok',title:'Em acompanhamento normal',desc:'Nenhum conflito identificado'},{key:'closed',title:'Encerrados',desc:'Resolvidos ou cancelados'}]
   if(ord==='risco')list.sort((a,b)=>groups.findIndex(g=>g.key===group(a))-groups.findIndex(g=>g.key===group(b)))
   const size=24, pages=Math.max(1,Math.ceil(list.length/size)), page=Math.min(pages,Math.max(1,Number.parseInt(sp.page??'1',10)||1)), visible=list.slice((page-1)*size,page*size)
   const href=(p:number)=>{const query=new URLSearchParams(Object.entries(sp).filter(([k,v])=>k!=='page'&&k!=='erro'&&k!=='novo'&&v!==undefined) as [string,string][]);query.set('page',String(p));return '/corp/chamados?'+query}
   return <div className="space-y-5">
     <header><p className="text-xs font-semibold uppercase tracking-wider text-accent">Operação corporativa</p><h1 className="text-2xl font-semibold tracking-tight">Chamados</h1><p className="mt-1 text-sm text-muted">Priorize pelo risco real, não apenas pelo vencimento registrado.</p></header>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:'Abertos',n:active.length,key:''},{label:'Requerem ação',n:count('critical'),key:'critical'},{label:'Acompanhar',n:count('warning'),key:'warning'},{label:'Prazo não confirmado',n:active.filter(t=>!analysis.get(t.id)!.needDate&&analysis.get(t.id)!.level==='ok').length,key:'info'}].map(k=><a key={k.key} href={`/corp/chamados?risk=${k.key}`} aria-current={risk===k.key?'true':undefined} className={`joma-metric joma-metric-${k.key||'all'} ${risk===k.key?'joma-selected':''}`}><span className="text-xs font-medium">{k.label}</span><strong className="block text-2xl tabular-nums">{k.n}</strong></a>)}</div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:'Abertos',n:active.length,key:''},{label:'Requerem ação',n:count('critical'),key:'critical'},{label:'Acompanhar',n:count('warning'),key:'warning'},{label:'Prazo não confirmado',n:active.filter(t=>riskKey(analysis.get(t.id)!)==='info').length,key:'info'}].map(k=><a key={k.key} href={`/corp/chamados?risk=${k.key}`} aria-current={risk===k.key?'true':undefined} className={`joma-metric joma-metric-${k.key||'all'} ${risk===k.key?'joma-selected':''}`}><span className="text-xs font-medium">{k.label}</span><strong className="block text-2xl tabular-nums">{k.n}</strong></a>)}</div>
     {error&&<p role="alert" className="joma-insight joma-insight-critical text-sm">Não foi possível carregar os chamados. Atualize a página antes de confiar na análise.</p>}
     <Erro msg={sp.erro}/>
     <NewTicketForm key={sp.novo??"new"} people={people} userId={user!.id} today={today} initialTitle={sp.novo??''}/>
@@ -53,7 +53,7 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
       </div></details><button className="rounded-lg border border-line px-4 py-2 text-sm">Filtrar</button></form>
     <p className="text-sm text-muted">{list.length} chamado(s){sp.ticket&&<> · <a href="/corp/chamados" className="text-accent underline">Ver todos</a></>}</p>
     {list.length===0&&<p className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">Nenhum chamado com esses filtros. Abra um em “Novo chamado”.</p>}
-    {ord==='risco'?groups.map(g=>{const items=visible.filter(t=>group(t)===g.key);return items.length?<section key={g.key} className={`joma-group joma-group-${g.key}`}><div className="joma-group-heading"><div><h2 className="font-semibold">{g.title} <span className="ml-1 text-xs text-muted">· {list.filter(t=>group(t)===g.key).length}</span></h2><p className="text-xs text-muted">{g.desc}</p></div></div><div className="grid gap-3 2xl:grid-cols-2">{items.map(t=><TicketCard key={t.id} t={{...t,comments:[],description:null}} analysis={analysis.get(t.id)} today={today} names={names} people={people}/>)}</div></section>:null}):<div className="grid gap-3 2xl:grid-cols-2">{visible.map(t=><TicketCard key={t.id} t={{...t,comments:[],description:null}} analysis={analysis.get(t.id)} today={today} names={names} people={people}/>)}</div>}
+    {ord==='risco'?groups.map(g=>{const items=visible.filter(t=>group(t)===g.key);return items.length?<section key={g.key} className={`joma-group joma-group-${g.key}`}><div className="joma-group-heading"><div><h2 className="font-semibold">{g.title} <span className="ml-1 text-xs text-muted">· {list.filter(t=>group(t)===g.key).length}</span></h2><p className="text-xs text-muted">{g.desc}</p></div></div><div className="grid gap-3 2xl:grid-cols-2">{items.map(t=><TicketCard key={t.id} t={{...t,events:[],comments:[],description:null}} analysis={analysis.get(t.id)} today={today} names={names} people={people}/>)}</div></section>:null}):<div className="grid gap-3 2xl:grid-cols-2">{visible.map(t=><TicketCard key={t.id} t={{...t,events:[],comments:[],description:null}} analysis={analysis.get(t.id)} today={today} names={names} people={people}/>)}</div>}
     {pages>1&&<nav aria-label="Paginação" className="flex items-center justify-between rounded-xl border border-line bg-surface p-3 text-sm">{page>1?<Link href={href(page-1)} className="text-accent">← Anterior</Link>:<span/>}<span className="text-muted">Página {page} de {pages} · {list.length} chamados</span>{page<pages?<Link href={href(page+1)} className="text-accent">Próxima →</Link>:<span/>}</nav>}
   </div>
 }

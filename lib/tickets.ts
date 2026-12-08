@@ -30,6 +30,7 @@ export async function loadTicketRows(sb:import('@supabase/supabase-js').Supabase
   const size=250
   for(let offset=0;;offset+=size){
     let query=sb.from('tickets').select(select)
+    if(select.includes('events:ticket_events'))query=query.order('created_at',{referencedTable:'events',ascending:false}).limit(8,{referencedTable:'events'})
     if(activeOnly)query=query.not('status','in','(resolvido,cancelado)')
     const {data:page,error}=await query.order('opened_at',{ascending:false}).order('id',{ascending:true}).range(offset,offset+size-1)
     if(error)return {data,error}
@@ -37,5 +38,5 @@ export async function loadTicketRows(sb:import('@supabase/supabase-js').Supabase
     if(!page||page.length<size)return {data,error:null}
   }
 }
-export type TicketListRow=Omit<Ticket,'checklist'|'events'>
-export const LIST_SELECT='*, comments:ticket_comments(id,body,created_at,user_id)'
+export type TicketListRow=Omit<Ticket,'checklist'|'events'>&{events?:Pick<Ev,'kind'|'detail'|'created_at'>[]}
+export const LIST_SELECT='*, comments:ticket_comments(id,body,created_at,user_id), events:ticket_events(kind,detail,created_at)'

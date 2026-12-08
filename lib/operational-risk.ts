@@ -9,8 +9,8 @@ const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 const compact=(s:string)=>s.replace(/\s+/g,' ').trim().slice(0,230)
 const closed=(s:string)=>['resolvido','cancelado'].includes(s)
 const patterns={
-  failure:/\b(?:falh\w*|erros?|trav\w*|rejeit\w*|interromp\w*|indispon\w*|fora do ar|nao (?:passa|processa|carrega|envia|retorna|sincroniza|transmite|conclui|funciona|abre|acessa|responde|salva|avanca|termina|vai adiante|sai)|(?:fica|ficou) (?:pres[oa]|parad[oa]|carregando|rodando|girando)|(?:so|apenas) (?:processa|envia|gera|importa|exporta) (?:\d+|uma parte|alguns)|(?:o restante|os demais) (?:ficam|fica|ficaram) (?:pendentes?|parad[oa]s?)|estour\w*|timeout|tempo (?:limite|esgotado)|sem retorno|nao sai de|cai\w*|erro\s+\d{3})\b/,
-  blocking:/\b(?:nao (?:consigo|consegui|consegu[iu]ram|conseguiu|consegue[m]?|conseguimos|podemos|pode[m]?|foi possivel|permite|da para|da pra|tem como|esta conseguindo)|sem (?:acesso|conexao|internet|sistema|permissao)|impossibilitad\w*|imped\w*|bloquead\w*|bloqueou|bloqueia|paralis\w*|(?:trabalho|operacao|atendimento|setor|equipe|rotina) (?:parad\w*|interromp\w*|sem funcionar)|(?:nao|nem) (?:abre|entra|acessa|salva|finaliza|emite|gera|registra|executa|funciona|transmite|envia))\b/,
+  failure:/\b(?:falh\w*|erros?|trav\w*|rejeit\w*|interromp\w*|indispon\w*|fora do ar|nao (?:voltou a funcionar|liga|imprime|reconhece|passa|processa|carrega|envia|retorna|sincroniza|transmite|conclui|funciona|abre|acessa|responde|salva|avanca|termina|vai adiante|sai)|(?:fica|ficou) (?:pres[oa]|parad[oa]|carregando|rodando|girando)|(?:so|apenas) (?:processa|envia|gera|importa|exporta) (?:\d+|uma parte|alguns)|(?:o restante|os demais) (?:ficam|fica|ficaram) (?:pendentes?|parad[oa]s?)|estour\w*|timeout|tempo (?:limite|esgotado)|sem retorno|nao sai de|cai\w*|erro\s+\d{3})\b/,
+  blocking:/\b(?:nao (?:consigo|consegui|consegu[iu]ram|conseguiu|consegue[m]?|conseguimos|podemos|pode[m]?|foi possivel|permite|da para|da pra|tem como|esta conseguindo)|sem (?:acesso|conexao|internet|sistema|permissao)|impossibilitad\w*|imped\w*|bloquead\w*|bloqueou|bloqueia|paralis\w*|(?:trabalho|operacao|atendimento|setor|equipe|rotina) (?:parad\w*|interromp\w*|sem funcionar)|(?:nao|nem) (?:liga|imprime|abre|entra|acessa|salva|finaliza|emite|gera|registra|executa|funciona|transmite|envia))\b/,
   batch:/\b(?:lotes?|massa|volume|processamento|fila de (?:envio|processamento)|remessa|importacao|exportacao|carga|registros em serie|varios (?:arquivos|registros|pedidos|documentos)|\d+ (?:arquivos|registros|notas|guias|pedidos|documentos))\b/,
   integration:/\b(?:integracao|sincroniz\w*|api|endpoint|webservice|web service|servico externo|terceir\w*|interface|interoperabilidade|transmissao|retorno do sistema|comunicacao entre|conector|dependencia externa)\b/,
   contention:/\b(?:concorr\w*|simultane\w*|disputa|recurso (?:ocupado|esgotado)|limite de (?:sessao|conexao|licenca|usuarios)|licencas? (?:ocupadas?|indisponiveis)|(?:um|outro) usuario (?:usa|entra|acessa)|quando (?:outra pessoa|outro usuario|todos|dois|mais de um)\b|lock|deadlock)\b/,
@@ -20,7 +20,7 @@ const patterns={
   attempt:/\b(?:ja (?:tent\w*|reinici\w*|limp\w*|reinstal\w*|test\w*|troc\w*|valid\w*)|sem sucesso|nao adiantou|mesmo apos|continua igual|persist\w*)\b/,
   resolved:/\b(?:problema resolvido|normalizad[oa]s?|normalizou|voltou a funcionar|funcionando normalmente|acesso restabelecido|entregue ao colaborador|instalado e funcionando|restabelecid\w*|sem (?:falhas?|erros?|lentidao|instabilidade)|nao (?:houve|ha|tem) (?:falhas?|erros?|lentidao|bloqueio|instabilidade)|nao apresenta (?:falhas?|erros?|lentidao)|(?:ja )?(?:foi )?(?:corrigid[oa]|solucionad[oa]))\b/,
 }
-const clauses=(text:string)=>text.split(/(?:[.!?;\n]+|\s+(?:mas|porem|contudo|entretanto)\s+)/i).map(compact).filter(Boolean)
+const clauses=(text:string)=>text.split(/(?:[.!?;\n]+|\s+(?:mas|porem|contudo|entretanto)\s+)/i).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)
 const evidenceText=(t:TicketLike)=>[t.title,t.description,t.impact,t.dependencies,t.notes,t.attention].filter(Boolean).join('. ')
 const situation=(raw:string)=>{
   const v=norm(raw).replace(/\b(?:sem (?:falhas?|erros?|lentidao|instabilidade)|nao (?:houve|ha|tem|apresenta) (?:falhas?|erros?|lentidao|bloqueio|instabilidade)|nao esta (?:lento|lenta|travando)|nao fica (?:pres[oa]|parad[oa]))\b/g,'')
@@ -46,6 +46,7 @@ export function inspectOperation(t:TicketLike):Incident|null{
   const history=evidenceText(t)
   let selected:string[]=[]
   let reportedAt=t.opened_at
+  let pendingDependency:{parts:string[];at:string}|null=null
   // Atualização recente explícita tem precedência sobre um sintoma histórico.
   // Comentário administrativo neutro não apaga uma falha anterior.
   for(const source of [...comments.map(c=>({text:c.body,at:c.created_at})),{text:history,at:t.opened_at}]){
@@ -53,9 +54,14 @@ export function inspectOperation(t:TicketLike):Incident|null{
     // Um relato de recuperação mais recente invalida sintomas antigos.
     const recovery=parts.findLastIndex(s=>patterns.resolved.test(norm(s))&&!/\b(?:nao|ainda nao|nao foi|nao ficou)\s+(?:foi )?(?:resolvid\w*|normaliz\w*|corrigid\w*|solucionad\w*|restabelecid\w*|voltou a funcionar|funcionando normalmente)\b/.test(norm(s)))
     const active=parts.slice(recovery+1).filter(s=>situation(s))
-    if(recovery>=0&&!active.length)return null
-    if(active.length){selected=active;reportedAt=source.at;break}
+    if(recovery>=0&&!active.length){if(pendingDependency){selected=pendingDependency.parts;reportedAt=pendingDependency.at;break}return null}
+    if(active.length){
+      // A espera por retorno não apaga o bloqueio histórico ainda não normalizado.
+      if(active.every(s=>situation(s)==='dependency')){pendingDependency??={parts:active,at:source.at};if(recovery>=0)break;continue}
+      selected=active;reportedAt=source.at;break
+    }
   }
+  if(!selected.length&&pendingDependency){selected=pendingDependency.parts;reportedAt=pendingDependency.at}
   if(!selected.length)return null
   const context=norm([...selected, t.title, t.description, t.impact, t.dependencies].filter(Boolean).join('. '))
   const combined=selected.map(s=>({s,k:situation(s)!})).sort((a,b)=>priority[a.k]-priority[b.k]||Number(patterns.blocking.test(norm(b.s)))-Number(patterns.blocking.test(norm(a.s)))||b.s.length-a.s.length)
@@ -64,7 +70,7 @@ export function inspectOperation(t:TicketLike):Incident|null{
   if(k==='blocking'&&patterns.batch.test(context))k='batch'
   else if(k==='blocking'&&patterns.integration.test(context))k='integration'
   else if(k==='blocking'&&patterns.contention.test(context))k='contention'
-  const scope=patterns.scope.test(norm(selected.join('. '))),blocked=patterns.blocking.test(context)
+  const scope=patterns.scope.test(norm([...selected,t.impact].filter(Boolean).join('. '))),blocked=patterns.blocking.test(norm(selected.join('. ')))
   const attempted=patterns.attempt.test(norm([history,...comments.map(c=>c.body)].join('. ')))
   const severity=k==='dependency'?'warning':blocked||scope||k==='batch'?'critical':'warning'
   const actions:Record<OperationalKind,string>={
@@ -75,7 +81,12 @@ export function inspectOperation(t:TicketLike):Incident|null{
     degradation:'Meça tempo de resposta no fluxo afetado e teste de outro ponto autorizado para separar problema local de degradação compartilhada.',
     dependency:'Identifique a etapa que falta, acione o responsável pela liberação ou retorno e combine o próximo ponto de acompanhamento.',
   }
-  return {kind:k,severity,scope,attempted,reportedAt,evidence:s,summary:labels[k]+': “'+compact(s)+'”.'+(scope?' O texto indica alcance possivelmente coletivo.':''),action:actions[k]+(attempted?' Considere os testes já relatados antes de repetir procedimentos.':'')}
+  const symptom=norm(s).search(patterns.blocking)
+  const failure=symptom<0?norm(s).search(patterns.failure):symptom
+  const offset=failure<0?0:Math.max(0,failure-60)
+  const excerpt=(offset>0?'…':'')+compact(s.slice(offset))
+  const effect:Record<OperationalKind,string>={batch:'A continuidade do processamento pode estar comprometida.',integration:'O fluxo pode estar parado em uma comunicação entre serviços.',contention:'A disputa pelo recurso pode limitar a operação simultânea.',blocking:'Há sinal de impedimento na execução do trabalho.',degradation:'O serviço pode estar perdendo desempenho ou estabilidade.',dependency:'A continuidade depende de uma etapa ainda não liberada.'}
+  return {kind:k,severity,scope,attempted,reportedAt,evidence:excerpt,summary:labels[k]+'. '+effect[k]+(scope?' O texto indica alcance possivelmente coletivo.':'')+' Relato: “'+excerpt+'”.',action:actions[k]+(attempted?' Considere os testes já relatados antes de repetir procedimentos.':'')}
 }
 
 const stop=new Set('para pelo pela com sem uma umas uns que dos das nao esta este isso esse essa foi ser tem muito chamado solicitacao suporte sistema sistemas acesso usuario usuarios colaborador problema falha erro lento lenta lentidao abertura preciso precisa consegue conseguir realizando realizado realizar funciona funcionando bloqueio bloqueado teste testar setor equipe hoje ontem amanha novamente ainda mesmo quando depois antes durante desde todos varios geral equipamento maquina computador notebook internet rede'.split(' '))

@@ -114,3 +114,56 @@ export async function addComment(ticketId:string,fd:FormData){
   await sb.from('tickets').update({updated_at:new Date().toISOString()}).eq('id',ticketId)
   rv();return clearErro()
 }
+
+// Ações rápidas da linha do tempo. Retornam resultado explícito para manter
+// o painel aberto, evitar envio duplo e reanalisar a fila após persistência.
+type ActivityResult={ok:boolean;error?:string}
+async function activityContext(ticketId:string){
+  const sb=await createClient()
+  const {data:{user}}=await sb.auth.getUser()
+  if(!user)return null
+  const {data:ws,error}=await sb.rpc('my_workspace')
+  if(error||!ws)return null
+  const ticket=await sb.from('tickets').select('id,status,updated_at,next_action').eq('id',ticketId).eq('workspace_id',ws).maybeSingle()
+  if(ticket.error||!ticket.data)return null
+  return {sb,user,ws:ws as string,ticket:ticket.data}
+}
+export async function registerTicketUpdate(ticketId:string,attemptId:string,rawBody:string):Promise<ActivityResult>{
+  if(typeof rawBody!=='string'||!rawBody.trim()||rawBody.trim().length>2000)return {ok:false,error:'Escreva uma atualização de até 2.000 caracteres.'}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId))return {ok:false,error:'Identificador de tentativa inválido.'}
+  const context=await activityContext(ticketId)
+  if(!context)return {ok:false,error:'Chamado indisponível ou sessão expirada.'}
+  const {sb,user,ws}=context
+  const body=rawBody.trim()
+  const lookup=()=>sb.from('ticket_comments').select('id,body').eq('id',attemptId).eq('ticket_id',ticketId).eq('user_id',user.id).maybeSingle()
+  let existing=await lookup()
+  if(existing.error)return {ok:false,error:'Não foi possível verificar o envio anterior.'}
+  if(!existing.data){
+    const {error}=await sb.from('ticket_comments').insert({id:attemptId,ticket_id:ticketId,user_id:user.id,body})
+    if(error){
+      if(error.code!=='23505')return {ok:false,error:'Não foi possível registrar a atualização.'}
+      existing=await lookup()
+      if(existing.error||!existing.data)return {ok:false,error:'Não foi possível confirmar a atualização.'}
+    }
+  }
+  if(existing.data&&existing.data.body!==body)return {ok:false,error:'Esta tentativa já registrou outro conteúdo. Recarregue o chamado.'}
+  // O comentário persistido é a fonte da análise, mesmo se o toque de
+  // updated_at falhar. A tentativa é idempotente pela chave primária.
+  await sb.from('tickets').update({updated_at:new Date().toISOString()}).eq('id',ticketId).eq('workspace_id',ws)
+  rv()
+  return {ok:true}
+}
+export async function saveTicketProgress(ticketId:string,expectedVersion:string,status:string,nextAction:string):Promise<ActivityResult>{
+  if(!['novo','pendente','em_andamento','aguardando_usuario','aguardando_terceiro'].includes(status))return {ok:false,error:'Status de andamento inválido. Use Concluir ou Reabrir para encerramentos.'}
+  if(typeof nextAction!=='string'||nextAction.trim().length>1000)return {ok:false,error:'A próxima ação pode ter até 1.000 caracteres.'}
+  const context=await activityContext(ticketId)
+  if(!context)return {ok:false,error:'Chamado indisponível ou sessão expirada.'}
+  const {sb,ws,ticket}=context
+  if(['resolvido','cancelado'].includes(ticket.status))return {ok:false,error:'O chamado está encerrado. Reabra antes de editar o andamento.'}
+  const next=nextAction.trim()||null
+  if(ticket.status===status&&ticket.next_action===next){rv();return {ok:true}}
+  if(ticket.updated_at!==expectedVersion)return {ok:false,error:'O chamado foi atualizado por outra ação. Recarregue o histórico antes de salvar novamente.'}
+  const {data,error}=await sb.from('tickets').update({status,next_action:next,updated_at:new Date().toISOString()}).eq('id',ticketId).eq('workspace_id',ws).eq('updated_at',expectedVersion).select('id').maybeSingle()
+  if(error||!data)return {ok:false,error:'Não foi possível salvar. O chamado pode ter sido atualizado; recarregue e tente novamente.'}
+  rv();return {ok:true}
+}

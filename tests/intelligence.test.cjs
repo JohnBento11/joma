@@ -160,3 +160,32 @@ test('atualização recente de chamado antigo participa da janela de correlaçã
   const b=row('2',{title:'Lentidão Medicsys',description:'Lentidão no Medicsys.'})
   assert.equal(analyzeTicketQueue([a,b],today).get('1').triage.relations[0].type,'shared')
 })
+test('demanda comum sem janela explícita não fica rotulada como prazo não confirmado',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Adicionar grupo de leitura',description:'Solicito acesso de leitura à pasta de documentos para atividade de rotina.',due_date:'2026-03-25',status:'novo'}),today)
+  assert.equal(a.triage.classification,'Sem alerta identificado')
+  assert.doesNotMatch(a.triage.nextAction,/confirme.*prazo/i)
+})
+test('chamado aguardando terceiro sem data indica dependência operacional',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Instalação autorizada',description:'Instalar a aplicação no recurso informado.',status:'aguardando_terceiro'}),today)
+  assert.equal(a.level,'warning');assert.match(a.triage.nextAction,/terceiro/);assert.match(a.triage.summary,/espera por terceiro/)
+})
+test('atualização de espera não apaga bloqueio ativo nem impacto informado',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Permissão Medicsys',description:'Não conseguimos acessar o sistema. A equipe não consegue emitir guias.',impact:'Atendimento ao público depende desta emissão.',dependencies:'Aprovação do gestor.',status:'aguardando_terceiro',comments:[comment('Aguardando retorno da equipe responsável.','2026-03-13')]}),'2026-03-13')
+  assert.equal(a.level,'critical');assert.match(a.triage.summary,/Atendimento ao público/);assert.match(a.triage.summary,/Aprovação do gestor/);assert.match(a.triage.nextAction,/permissão/)
+})
+test('descrição longa não perde o sintoma após 230 caracteres',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Estação de trabalho',description:'Informações de contexto '.repeat(18)+'e agora o computador não liga.'}),today)
+  assert.equal(a.level,'critical');assert.match(a.triage.summary,/não liga/)
+})
+test('manutenção de equipamento não é compra ou entrega física',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Notebook com defeito',equipment:'Notebook',description:'O notebook não liga; a equipe precisa usar o equipamento.'}),today)
+  assert.equal(a.domain,'Equipamentos e manutenção')
+  assert.doesNotMatch(a.triage.nextAction,/compra|fornecedor|reserva/)
+})
+test('movimentação, impacto e atenção especial aparecem como evidências',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Configuração de sistema',description:'Solicitação em andamento.',impact:'Rotina de faturamento',attention:'Validar com a coordenação',assignee_id:null,events:[{kind:'status',detail:'novo → em_andamento',created_at:today+'T10:00:00Z'}]}),today)
+  assert.ok(a.factors.some(f=>f.label==='Impacto informado'))
+  assert.ok(a.factors.some(f=>f.label==='Responsabilidade'))
+  assert.ok(a.factors.some(f=>f.label==='Última movimentação registrada'))
+  assert.ok(a.factors.some(f=>f.label==='Atenção especial'))
+})

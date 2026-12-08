@@ -13,6 +13,7 @@ export const LEAD_DAYS_REQUIRED = 7
 
 export type Level = 'critical' | 'warning' | 'info' | 'ok'
 export type Finding = {level: Level; title: string; message: string; action?: string}
+export type ContextFactor={label:string;detail:string;kind:'impact'|'dependency'|'workflow'|'technical'|'history'|'attention'|'timing'}
 /** Formato antigo, mantido para compatibilidade com telas que já usam analyzeTicket. */
 export type IntelligenceFinding = {level: 'critical' | 'warning'; title: string; message: string; action?: string}
 export type Analysis = {
@@ -28,6 +29,7 @@ export type Analysis = {
   domain?: string
   evidence?: string
   leadPolicy?: boolean
+  factors?: ContextFactor[]
   triage?: {classification:'Requer ação'|'Acompanhar'|'Prazo não confirmado'|'Sem alerta identificado';summary:string;correlation:string;alert:string;nextAction:string;relations:Relation[]}
 }
 
@@ -35,7 +37,7 @@ type CommentLike = {body: string; created_at: string}
 export type TicketLike = Pick<Ticket,
   'title' | 'description' | 'equipment' | 'category' | 'attention' | 'impact' | 'dependencies' |
   'next_action' | 'notes' | 'opened_at' | 'updated_at' | 'due_date' | 'scheduled_date' | 'status'
-> & {comments?: CommentLike[]}
+> & {comments?: CommentLike[];department?:string|null;assignee_id?:string|null;priority?:string;urgent?:boolean;needs_review?:boolean;events?:{kind:string;detail:string|null;created_at:string}[]}
 
 const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const localDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', {timeZone: tz})
@@ -141,24 +143,26 @@ function roleOf(hit: Hit): Role {
 
 const EQUIPMENT_RE = /\b(notebook|laptop|computador|desktop|pc|maquina|monitor|tela|celular|smartphone|tablet|impressora|headset|fone|mouse|teclado|nobreak|equipamento|dock|webcam)\b/
 
-type Domain = 'hardware'|'access'|'certificate'|'network'|'system'|'operation'
+type Domain = 'hardware'|'device'|'access'|'certificate'|'network'|'system'|'operation'
 function classify(t: TicketLike): Domain {
   const primary=normalize([t.title,t.category].filter(Boolean).join(' '))
   const body=normalize([t.description,t.equipment,t.dependencies].filter(Boolean).join(' '))
   const detect=(v:string):Domain|null=>{
     if (/\b(certificado|certificad[oa]s?|ssl|tls|token digital|assinatura digital)\b/.test(v)) return 'certificate'
-    if (/\b(acesso|permissao|permissoes|senha|credencial|login|perfil|autenticacao|usuario)\b/.test(v)) return 'access'
     if (/\b(rede|vpn|wifi|wi-fi|dns|dhcp|firewall|conectividade|internet|switch)\b/.test(v)) return 'network'
-    if (/\b(sistema|software|protheus|aplicativo|integracao|configuracao|configurar|erro|instalacao|instalar|atualizacao|atualizar|formata[rc]|formatacao|reparo|conserto|manutencao)\b/.test(v)) return 'system'
-    if (EQUIPMENT_RE.test(v) && /\b(compra|aquisicao|entrega|fornecimento|admissao|estoque|emprestimo|substituicao|novo|nova|solicitacao de)\b/.test(v)) return 'hardware'
+    if (/\b(acesso|permissao|permissoes|senha|credencial|login|perfil|autenticacao|usuario)\b/.test(v)) return 'access'
+    if (EQUIPMENT_RE.test(v) && /\b(compra|aquisicao|entrega|fornecimento|admissao|estoque|emprestimo|substituicao|novo|nova|solicitacao de)\b/.test(v) && !/\b(reparo|conserto|defeito|manutencao|falha|erro|formata[rc]|formatacao)\b/.test(v)) return 'hardware'
+    if (EQUIPMENT_RE.test(v) && /\b(reparo|conserto|defeito|manutencao|falha|erro|nao liga|nao carrega|travando|quebrad[oa]|tela preta|formata[rc]|formatacao)\b/.test(v)) return 'device'
+    if (/\b(sistema|software|protheus|medicsys|aplicativo|integracao|configuracao|configurar|erro|instalacao|instalar|atualizacao|atualizar|formata[rc]|formatacao|reparo|conserto|manutencao)\b/.test(v)) return 'system'
     return null
   }
   return detect(primary) ?? detect(body) ?? 'operation'
 }
-const DOMAIN_LABEL:Record<Domain,string>={hardware:'Entrega física',access:'Acessos e permissões',certificate:'Certificados',network:'Rede e conectividade',system:'Sistemas e configurações',operation:'Rotina operacional'}
+const DOMAIN_LABEL:Record<Domain,string>={hardware:'Entrega física',device:'Equipamentos e manutenção',access:'Acessos e permissões',certificate:'Certificados',network:'Rede e conectividade',system:'Sistemas e configurações',operation:'Rotina operacional'}
 function nextStep(domain:Domain, situation:'conflict'|'dependency'|'near'|'past'='conflict') {
   const base:Record<Domain,string>={
     hardware:'Confirme a disponibilidade e a data de entrega. Se não for possível antecipar, avalie um equipamento reserva autorizado.',
+    device:'Identifique o equipamento e reproduza o defeito; confirme a condição de uso e acione o suporte responsável pelo reparo.',
     access:'Valide a aprovação e acione a equipe de acessos; teste a permissão com o solicitante. Use apenas alternativas autorizadas, sem compartilhar credenciais.',
     certificate:'Confirme validade e requisitos de renovação com o responsável; valide o certificado antes do corte e planeje a reversão.',
     network:'Acione a infraestrutura, valide as dependências e teste a conectividade antes da janela; combine contingência autorizada.',
@@ -321,7 +325,7 @@ export function analyzeTicketFull(t: TicketLike, today: string, incident:Inciden
       level: 'critical',
       title: 'Prazo do chamado vencido',
       message: `O prazo registrado venceu em ${fmt(t.due_date)} e o chamado continua aberto.`,
-      action: 'Atualize o prazo ou resolva o chamado.',
+      action: 'Verifique a etapa pendente, confirme o impacto com o responsável e registre uma previsão realista. Não altere o prazo apenas para retirar o alerta.',
     })
   } else if (!confirmedDelivery && needDate && t.due_date && t.due_date > needDate) {
     findings.push({
@@ -343,21 +347,31 @@ export function analyzeTicketFull(t: TicketLike, today: string, incident:Inciden
   let operational:Finding|undefined
   if(!confirmedDelivery&&incident){
     const related=!!relations?.length
-    operational={level:incident.severity==='critical'||(related&&incident.kind!=='dependency')?'critical':'warning',title:incident.kind==='dependency'?'Dependência operacional':incident.kind==='degradation'?'Degradação do serviço relatada':incident.kind==='batch'?'Falha em processamento ou lote':incident.kind==='integration'?'Possível gargalo de integração':incident.kind==='contention'?'Possível concorrência de recursos':'Impedimento operacional relatado',message:incident.summary,action:incident.action+(related?' Compare horário e sintomas com os chamados relacionados antes de tratar como ocorrências isoladas.':'')}
+    const targeted:Partial<Record<Domain,string>>={access:'Valide o perfil, a permissão e o retorno da autenticação; não compartilhe credenciais.',certificate:'Confira validade, cadeia de confiança e erro de assinatura no serviço afetado.',network:'Compare conectividade de outro ponto autorizado e confira caminho, DNS e alcance da falha.',device:'Isole o equipamento afetado e compare alimentação, periféricos ou diagnóstico compatível com o defeito.',system:'Identifique módulo, operação e mensagem de erro; confira os registros desse fluxo.',hardware:'Confirme disponibilidade e a etapa da entrega física.'}
+    operational={level:incident.severity==='critical'||(related&&incident.kind!=='dependency')?'critical':'warning',title:incident.kind==='dependency'?'Dependência operacional':incident.kind==='degradation'?'Degradação do serviço relatada':incident.kind==='batch'?'Falha em processamento ou lote':incident.kind==='integration'?'Possível gargalo de integração':incident.kind==='contention'?'Possível concorrência de recursos':'Impedimento operacional relatado',message:incident.summary,action:incident.action+((incident.kind==='blocking'||incident.kind==='dependency')&&targeted[domain]?' '+targeted[domain]:'')+(related?' Compare horário e sintomas com os chamados relacionados antes de tratar como ocorrências isoladas.':'')}
     findings.push(operational)
   }
   if (!confirmedDelivery && nearWindow(needDate,today) && !etaDate && !waitingThird && !blocked && !['novo','pendente'].includes(t.status)) findings.push({level:'warning',title:'Necessidade próxima sem confirmação de atendimento',message:`A necessidade indicada é ${fmt(needDate)}; não há uma previsão confirmada no texto.`,action:action('near')})
   if (confirmedDelivery) findings.push({level:'warning', title:'Atualização indica possível atendimento concluído', message:'O último comentário indica que a entrega ou atendimento já aconteceu, mas o chamado continua aberto.', action:'Confirme com o solicitante se o atendimento foi completo e, se estiver tudo certo, encerre o chamado.'})
 
-  // H) Sem atualização
+  // H) Movimento e responsabilidade têm peso próprio, não só perto de uma data.
   const nearNeed = toNeed !== null && toNeed >= 0 && toNeed <= 7
-  if ((staleDays >= 3) || (nearNeed && staleDays >= 2)) {
+  if (!confirmedDelivery && ((staleDays >= 3) || (nearNeed && staleDays >= 2))) {
+    const holding=t.status==='aguardando_terceiro'||t.status==='aguardando_usuario'
+    const first=t.status==='novo'||t.status==='pendente'
     findings.push({
       level: 'warning',
-      title: `Sem atualização há ${plural(staleDays, 'dia', 'dias')}`,
-      message: nearNeed ? `A data necessária está próxima (${fmt(needDate)}) e o chamado está parado.` : 'O chamado está parado há alguns dias.',
-      action: 'Registre o andamento em um comentário ou atualize o status.',
+      title: first?'Chamado ainda sem triagem':holding?'Retorno sem atualização':`Sem atualização há ${plural(staleDays, 'dia', 'dias')}`,
+      message: `Há ${plural(staleDays,'dia','dias')} sem movimentação registrada.`+(first?' O chamado permanece na fila inicial.':holding?' A continuidade depende de retorno.':' O andamento precisa ser verificado.'),
+      action: first?'Faça a triagem, valide o impacto e defina responsável e próxima providência.':holding?'Acione quem deve retornar, registre o ponto pendente e combine a retomada.':'Confira o que já foi executado e registre o próximo passo e seu responsável.',
     })
+  }
+  if(!confirmedDelivery&&!incident&&(t.status==='aguardando_terceiro'||t.status==='aguardando_usuario')){
+    findings.push({level:'warning',title:'Dependência de retorno',message:t.status==='aguardando_terceiro'?'O status indica espera por terceiro. A execução pode depender de uma liberação externa.':'O status indica espera por informação ou validação do solicitante.',action:t.status==='aguardando_terceiro'?'Confirme qual etapa depende do terceiro e cobre o retorno com o responsável indicado.':'Solicite a informação ou validação que falta e registre o retorno necessário.'})
+  }
+  if(!confirmedDelivery&&t.assignee_id===null&&(t.status==='novo'||t.status==='pendente'))findings.push({level:'warning',title:'Chamado sem responsável',message:'O chamado está na fila inicial e não tem responsável atribuído.',action:'Defina um responsável pela triagem e registre a primeira providência.'})
+  if(!confirmedDelivery&&(t.urgent||t.priority==='critica'||t.needs_review)&&!findings.some(f=>f.level==='critical'||f.level==='warning')){
+    findings.push({level:'warning',title:'Sinalização operacional registrada',message:t.urgent?'O chamado foi sinalizado como urgente. A extensão do impacto ainda deve ser validada.':t.needs_review?'O chamado está marcado para revisão.':'A prioridade registrada é crítica, mas não há impedimento confirmado no relato.',action:'Valide o impacto com o responsável e defina a prioridade real da providência.'})
   }
 
   // I) O último comentário fala de problema
@@ -375,7 +389,8 @@ export function analyzeTicketFull(t: TicketLike, today: string, incident:Inciden
   }
 
   // J) Não achei a data necessária em um chamado de equipamento
-  if (!needDate && !blocked && !confirmedDelivery) {
+  const requiresWindow=physical||undatedWindow||/\b(?:prazo|data limite|ate o dia|para o dia|necessidade em|precisa em|precisa dia|vencimento)\b/.test(normalize(t.description??''))
+  if (!needDate && !incident && !confirmedDelivery && requiresWindow && !findings.some(f=>f.level==='critical'||f.level==='warning')) {
     findings.push({
       level: 'info',
       title: 'Necessidade sem data confirmada',
@@ -395,16 +410,38 @@ export function analyzeTicketFull(t: TicketLike, today: string, incident:Inciden
   else if (hasWarning) headline = findings.find(f => f.level === 'warning')!.title
   else if (needDate && etaDate) headline = `Previsão compatível: atendimento em ${fmt(etaDate)} e a necessidade é em ${fmt(needDate)}.`
   else if (needDate && toNeed !== null) headline = `Sem conflito de datas identificado: a necessidade é ${fmt(needDate)} (${toNeed === 0 ? 'hoje' : plural(toNeed, 'dia', 'dias')}).`
-  else headline = 'Sem alerta identificado; data de necessidade não confirmada.'
+  else headline = requiresWindow?'Sem alerta identificado; data de necessidade não confirmada.':'Sem alerta operacional identificado no contexto disponível.'
 
   const primary=findings[0]
   const effectiveRelations=confirmedDelivery?[]:relations??[]
   const firstRelation=effectiveRelations[0]
   const correlation=firstRelation?`#${firstRelation.number}: ${firstRelation.type==='duplicate'?'Possível duplicidade':'Possível impacto compartilhado / sintoma colateral'} (${firstRelation.reason}).${effectiveRelations.length>1?' Mais '+(effectiveRelations.length-1)+' possível(is) relação(ões).':''}`:relations===undefined?'Fila não consultada nesta prévia.':'Sem correlação consistente nos chamados abertos analisados.'
-  const classification=level==='critical'?'Requer ação':level==='warning'?'Acompanhar':!needDate?'Prazo não confirmado':'Sem alerta identificado'
+  const classification=level==='critical'?'Requer ação':level==='warning'?'Acompanhar':!needDate&&requiresWindow?'Prazo não confirmado':'Sem alerta identificado'
   const secondary=findings.find(f=>f!==primary&&f.level==='critical')
-  const triage:NonNullable<Analysis['triage']>={classification,summary:primary?.message??headline,correlation,alert:operational&&primary===operational?(secondary?secondary.title+'. ':'')+(effectiveRelations.length?'Relação ainda não confirmada; não presuma causa comum.':'Não presuma causa raiz sem reproduzir e verificar o alcance.'):(primary?.level==='critical'||primary?.level==='warning'?primary.title:!needDate?'Não há necessidade real confirmada.':'Nenhum alerta identificado.'),nextAction:primary?.action??'Acompanhe novas atualizações; mantenha o andamento registrado.',relations:effectiveRelations}
-  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource, needTime, evidence, domain:DOMAIN_LABEL[domain], leadPolicy:physical,triage}
+  const factors:ContextFactor[]=[]
+  const clip=(v:string,length=180)=>v.replace(/\s+/g,' ').trim().slice(0,length)
+  if(t.impact?.trim())factors.push({kind:'impact',label:'Impacto informado',detail:clip(t.impact)})
+  else if(incident?.scope)factors.push({kind:'impact',label:'Alcance',detail:'O relato pode afetar mais de um usuário ou fluxo; confirme a extensão.'})
+  if(t.dependencies?.trim())factors.push({kind:'dependency',label:'Dependência registrada',detail:clip(t.dependencies)})
+  else if(comments[0]&&/\b(?:aguardando|dependemos|depende de|sem retorno|falta liberacao)\b/.test(normalize(comments[0].body)))factors.push({kind:'dependency',label:'Dependência informada na atualização',detail:clip(comments[0].body)})
+  else if(t.status==='aguardando_terceiro'||t.status==='aguardando_usuario')factors.push({kind:'dependency',label:'Dependência indicada pelo status',detail:t.status==='aguardando_terceiro'?'Aguardando terceiro; identificar o retorno necessário.':'Aguardando usuário; identificar informação ou validação necessária.'})
+  if(t.status==='novo'||t.status==='pendente')factors.push({kind:'workflow',label:'Movimentação',detail:`Status ${t.status==='novo'?'Novo':'Pendente'}`+(staleDays>=1?` há pelo menos ${plural(staleDays,'dia','dias')} sem atualização.`:'.')})
+  else if(staleDays>=3)factors.push({kind:'workflow',label:'Movimentação',detail:`Sem atualização há ${plural(staleDays,'dia','dias')}.`})
+  if(t.assignee_id===null)factors.push({kind:'workflow',label:'Responsabilidade',detail:'Nenhum responsável atribuído.'})
+  if(t.next_action?.trim())factors.push({kind:'workflow',label:'Próxima ação cadastrada',detail:clip(t.next_action)})
+  if(t.attention?.trim())factors.push({kind:'attention',label:'Atenção especial',detail:clip(t.attention)})
+  if(t.category||t.department||t.equipment)factors.push({kind:'technical',label:'Contexto do recurso',detail:[t.category,t.department,t.equipment].filter(Boolean).join(' · ')})
+  if(comments[0])factors.push({kind:'history',label:'Última atualização',detail:`${fmt(localDate(comments[0].created_at))} · ${clip(comments[0].body)}`})
+  const movement=[...(t.events??[])].sort((a,b)=>b.created_at.localeCompare(a.created_at)).find(e=>['status','responsável','próxima ação'].includes(e.kind))
+  if(movement)factors.push({kind:'history',label:'Última movimentação registrada',detail:`${fmt(localDate(movement.created_at))} · ${movement.kind}${movement.detail?' · '+clip(movement.detail):''}`})
+  if(needDate||etaDate||t.due_date)factors.push({kind:'timing',label:'Janela de execução',detail:[needDate?'Necessidade: '+fmt(needDate)+(needTime?' às '+needTime:''):'',t.due_date?'Prazo registrado: '+fmt(t.due_date):'',etaDate?'Previsão: '+fmt(etaDate):''].filter(Boolean).join(' · ')})
+  // O diagnóstico combina o achado principal com a natureza, o impacto e a
+  // dependência informada. A janela só entra como alerta quando material.
+  const context=factors.filter(f=>f.kind==='impact'||f.kind==='dependency').slice(0,2).map(f=>f.label+': '+f.detail+'.').join(' ')
+  const situationSummary=(operational&&primary===operational?'':'Natureza: '+DOMAIN_LABEL[domain]+'. ')+(primary?.message??headline)
+  const riskAlert=[secondary?.title,operational&&primary===operational?(effectiveRelations.length?'Relação ainda não confirmada; não presuma causa comum.':'Não presuma causa raiz sem verificar o alcance.'):undefined,t.assignee_id===null?'Sem responsável atribuído.':undefined].filter(Boolean).join(' ')
+  const triage:NonNullable<Analysis['triage']>={classification,summary:situationSummary+(context?' '+context:''),correlation,alert:riskAlert||(primary?.level==='critical'||primary?.level==='warning'?primary.title:requiresWindow&&!needDate?'Necessidade real não confirmada.':'Nenhum alerta adicional identificado.'),nextAction:primary?.action??(t.next_action?.trim()?'Valide a providência registrada e registre seu resultado.':'Acompanhe novas atualizações; mantenha o andamento registrado.'),relations:effectiveRelations}
+  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource, needTime, evidence, domain:DOMAIN_LABEL[domain], leadPolicy:physical,factors,triage}
 }
 
 /** Compatível com o código antigo: devolve só os alertas (crítico e atenção). */
@@ -413,7 +450,8 @@ export function analyzeTicket(t: TicketLike, today: string): IntelligenceFinding
     .filter((f): f is Finding & {level: 'critical' | 'warning'} => f.level === 'critical' || f.level === 'warning')
 }
 
-export const riskRank = (a: Analysis) => (a.level === 'critical' ? 0 : a.level === 'warning' ? 1 : 2)
+export const riskKey=(a:Analysis)=>a.level==='critical'?'critical':a.level==='warning'?'warning':a.triage?.classification==='Prazo não confirmado'?'info':'ok'
+export const riskRank = (a: Analysis) => ({critical:0,warning:1,info:2,ok:3}[riskKey(a)])
 export const operationalDate = (t: TicketLike, a: Analysis) => [a.needDate, t.due_date].filter((v): v is string => !!v).sort()[0] ?? null
 // Analisa a fila inteira antes de aplicar filtros e paginação. RLS continua
 // protegendo a consulta; as relações são restritas ao mesmo workspace.
@@ -422,4 +460,4 @@ export function analyzeTicketQueue(tickets:QueueTicket[],today:string):Map<strin
   const relations=correlateQueue(tickets,incidents)
   return new Map(tickets.map(t=>[t.id,analyzeTicketFull(t,today,incidents.get(t.id)??null,relations.get(t.id)??[])]))
 }
-export const ANALYSIS_SELECT = 'id,number,workspace_id,department,requester_name,title,description,equipment,category,attention,impact,dependencies,next_action,notes,opened_at,updated_at,due_date,scheduled_date,status,priority,comments:ticket_comments(body,created_at)'
+export const ANALYSIS_SELECT = 'id,number,workspace_id,department,requester_name,title,description,equipment,category,attention,impact,dependencies,next_action,notes,opened_at,updated_at,due_date,scheduled_date,status,priority,assignee_id,urgent,needs_review,comments:ticket_comments(body,created_at),events:ticket_events(kind,detail,created_at)'
