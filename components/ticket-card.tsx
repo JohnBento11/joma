@@ -6,7 +6,7 @@ import DeleteButton from '@/components/delete-button'
 import {deleteTicket,updateTicket,addCheck,toggleCheck,addComment,getTicketDetails,setTicketResolved} from '@/lib/ticket-actions'
 import {type Ticket,type TicketListRow,type Person,STATUS,PRIO,PRIO_COLOR,CLOSED,fmt,tz} from '@/lib/tickets'
 import {analyzeTicketFull,type Analysis} from '@/lib/intelligence'
-import {IntelligenceDetails} from '@/components/ticket-intelligence'
+import {IntelligenceDetails,IntelligenceSummary} from '@/components/ticket-intelligence'
 import {AnimatePresence,motion,useReducedMotion} from 'motion/react'
 import {F,inp} from '@/components/form-fields'
 export {F,inp} from '@/components/form-fields'
@@ -42,7 +42,6 @@ function TicketDetails({t,names,people,intelligence}:{t:Ticket;names:Record<stri
 export default function TicketCard({t,today,names,people,analysis}:{t:TicketListRow;today:string;names:Record<string,string>;people:Person[];analysis?:Analysis}){
   const open=!CLOSED.includes(t.status)
   const a=analysis??analyzeTicketFull(t,today)
-  const top=a.findings[0]
   const [expanded,setExpanded]=useState(false)
   const [detail,setDetail]=useState<Ticket|null>(null)
   const [loading,setLoading]=useState(false)
@@ -51,13 +50,12 @@ export default function TicketCard({t,today,names,people,analysis}:{t:TicketList
   const version=useRef(0)
   async function load(){const request=++version.current;setLoading(true);setError(false);try{const result=await getTicketDetails(t.id);if(request!==version.current)return;setDetail(result);setError(!result)}catch{if(request===version.current)setError(true)}finally{if(request===version.current)setLoading(false)}}
   useEffect(()=>{if(expanded)void load()},[expanded,t.updated_at,t.id])
-  const severity=a.level==='ok'&&!a.needDate?'info':a.level
   return <article id={`chamado-${t.id}`} className="joma-ticket joma-ticket-card rounded-xl border border-line bg-surface">
     <div className="p-4">
       <div className="flex flex-wrap items-center gap-2 text-xs"><span className="font-mono text-muted">#{t.number}</span><span className={`rounded-md px-2 py-1 ${PRIO_COLOR[t.priority]}`}>{PRIO[t.priority]}</span><span className="rounded-md bg-surface2 px-2 py-1">{STATUS[t.status]}</span>{t.urgent&&<span className="text-red-700">Urgente</span>}{t.needs_review&&<span className="text-violet-700">Revisar</span>}</div>
       <h3 className="mt-2 text-base font-semibold leading-snug">{t.title}</h3>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">{t.requester_name&&<span>{t.requester_name}</span>}<span>Prazo <strong className="text-text">{fmt(t.due_date)}</strong></span>{a.needDate&&<span>Necessidade <strong className="text-text">{fmt(a.needDate)} {a.needTime??''}</strong></span>}{a.etaDate&&<span>Previsão <strong className="text-text">{fmt(a.etaDate)}</strong></span>}{t.resolved_at&&<span>Concluído {fmt(t.resolved_at.slice(0,10))}</span>}</div>
-      {open&&<div className={`mt-3 joma-insight joma-insight-${severity}`}><p className="text-xs font-semibold">{a.headline}</p>{top&&a.level!=='ok'&&<p className="mt-1 text-xs leading-relaxed text-text">{top.message}</p>}{(top?.action||t.next_action)&&<p className="mt-1 text-xs leading-relaxed text-text"><strong>Próxima ação:</strong> {top?.action||t.next_action}</p>}</div>}
+      {open&&<div className="mt-3"><IntelligenceSummary analysis={a} compact/></div>}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><button type="button" className="joma-press flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-medium text-muted hover:text-accent" aria-expanded={expanded} aria-controls={`detalhes-${t.id}`} onClick={()=>setExpanded(v=>!v)}><ChevronDown size={16} className={`joma-chevron ${expanded?'rotate-180':''}`}/>{expanded?'Recolher':'Ver detalhes'}</button>{(open||t.status==='resolvido')&&<form action={setTicketResolved.bind(null,t.id,open)}><ResolveButton open={open}/></form>}</div>
     </div>
     <AnimatePresence initial={false}>{expanded&&<motion.div key="detail" id={`detalhes-${t.id}`} initial={reduced?false:{opacity:0,y:-14,scale:.985}} animate={{opacity:1,y:0,scale:1}} exit={reduced?{opacity:1}:{opacity:0,y:-10,scale:.99}} transition={{duration:reduced?0:.32,ease:[.23,1,.32,1]}}>{loading?<p className="border-t border-line p-4 text-sm text-muted" role="status">Carregando detalhes…</p>:error?<button className="p-4 text-sm text-accent" onClick={()=>void load()}>Não foi possível carregar. Tentar novamente</button>:detail&&<TicketDetails t={detail} names={names} people={people} intelligence={a}/>}</motion.div>}</AnimatePresence>

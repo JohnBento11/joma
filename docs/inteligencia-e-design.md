@@ -91,3 +91,28 @@ reduzido e falha de mídia.
 A rota pública / não exibe dados corporativos. As páginas de trabalho continuam
 protegidas; quem visita /corp sem sessão vê a apresentação e pode acessar /login.
 A autenticação continua encaminhando usuários logados para /corp.
+
+## Triagem operacional e relações na fila
+
+A triagem acrescenta análise de sintomas ativos (bloqueio de trabalho, lote
+parcial, integração, concorrência, lentidão e dependência) antes da cobrança
+de prazo. O motor combina cláusulas, natureza do serviço, alcance, tentativas
+e atualizações em ordem cronológica. Uma recuperação explícita posterior
+não mantém o incidente histórico ativo. As sugestões são específicas do
+tipo de problema e não executam alterações automaticamente.
+
+A fila inteira é analisada antes de filtros e paginação, no dashboard,
+Chamados e Prazos. O índice de candidatos restringe comparações ao workspace
+autorizado e a recursos ou departamentos compartilhados; exige proximidade
+temporal (até três dias), sintomas compatíveis e evidência adicional para
+separar coincidência de impacto compartilhado e possível duplicidade entre
+usuários. Usa a data do relato de incidente mais recente quando disponível.
+Exibe até três relações com links para investigação, sem unir chamados ou
+confirmar causa raiz. A prévia de criação não consulta a fila.
+
+O resumo mostra classificação, cenário, correlação, alerta e próxima ação.
+Mantém o mecanismo de datas e a política de sete dias para entrega física.
+Continua sendo um motor determinístico de regras contextuais, com cobertura
+limitada a padrões de linguagem previstos e sem um LLM generativo. Não envia
+descrições, comentários ou dados corporativos a APIs de IA externas; a
+consulta continua sob RLS. Nenhuma migração de banco é necessária.

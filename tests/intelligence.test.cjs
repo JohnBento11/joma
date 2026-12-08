@@ -10,7 +10,8 @@ function load(path,resolve=require){
   return mod.exports
 }
 const tickets=load('lib/tickets.ts')
-const {analyzeTicketFull,operationalDate}=load('lib/intelligence.ts',p=>p==='@/lib/tickets'?tickets:require(p))
+const operational=load('lib/operational-risk.ts')
+const {analyzeTicketFull,analyzeTicketQueue,operationalDate}=load('lib/intelligence.ts',p=>p==='@/lib/tickets'?tickets:p==='./operational-risk'?operational:require(p))
 const today='2026-03-12'
 const base={title:'Notebook para admissão',description:'',equipment:'notebook',category:null,attention:null,impact:null,dependencies:null,next_action:null,notes:null,opened_at:today+'T12:00:00Z',updated_at:today+'T12:00:00Z',due_date:'2026-03-25',scheduled_date:null,status:'em_andamento',comments:[]}
 function run(changes={},now=today){return analyzeTicketFull({...base,...changes},now)}
@@ -89,4 +90,73 @@ test('antecedência explícita em dias corridos antes do evento',()=>{
 test('janela sem data não inventa data nem recomenda aquisição',()=>{
   const a=run({title:'Acesso ao sistema',equipment:'Notebook',description:'Precisa liberar o acesso antes do corte de transmissão.',due_date:null})
   assert.equal(a.needDate,null);assert.equal(a.level,'warning');assert.doesNotMatch(a.findings.map(f=>f.action).join(' '),/fornecedor|equipamento reserva|compra/)
+})
+
+const problem={...base,title:'Falha no portal Medicsys',description:'',equipment:null,category:null,due_date:null,status:'novo',workspace_id:'ws-a',department:'Financeiro',requester_name:'Ana'}
+function row(id,changes={}){return {...problem,id,number:Number(id.replace(/\D/g,''))||1,...changes}}
+test('bloqueio ativo sem datas prevalece: não cobra prazo',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Emissão de guias',description:'Não conseguimos emitir as guias. Já reiniciamos e limpamos o cache, sem sucesso.'}),today)
+  assert.equal(a.triage.classification,'Requer ação');assert.equal(a.needDate,null)
+  assert.match(a.triage.nextAction,/etapa impedida/);assert.match(a.triage.nextAction,/testes já relatados/)
+  assert.doesNotMatch(a.triage.nextAction,/confirme.*data|limpar cache|reiniciar/i)
+})
+test('falha em lote e integração: ações específicas sem recomendar repetição',()=>{
+  const batch=analyzeTicketFull(row('1',{title:'Envio de remessa',description:'Ao processar o lote de 300 registros, a rotina fica parada e não envia.'}),today)
+  assert.equal(batch.level,'critical');assert.match(batch.triage.nextAction,/antes de reprocessar/)
+  const integration=analyzeTicketFull(row('2',{title:'Integração com Medicsys',description:'O webservice não retorna e não conseguimos transmitir os registros.'}),today)
+  assert.match(integration.triage.nextAction,/origem e destino/)
+})
+test('recurso concorrente: sessões e limites antes de alterações',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Licenças no Protheus',description:'Quando outro usuário entra, não conseguimos abrir o sistema. Licenças ocupadas.'}),today)
+  assert.equal(a.level,'critical');assert.match(a.triage.nextAction,/sessões simultâneas/)
+})
+test('correlaciona bloqueio e lentidão geral no mesmo setor e janela',()=>{
+  const a=row('1',{title:'Emissão de guias',description:'Não conseguimos gerar as guias no sistema Medicsys.'})
+  const b=row('2',{title:'Lentidão geral',description:'Todo o setor está com lentidão no sistema Medicsys.',requester_name:'João'})
+  const q=analyzeTicketQueue([a,b],today)
+  assert.equal(q.get('1').triage.relations[0].type,'shared');assert.equal(q.get('2').triage.relations[0].number,1)
+  assert.match(q.get('1').triage.correlation,/medicsys/)
+  assert.match(q.get('1').triage.alert,/não presuma causa comum/)
+})
+test('correlaciona bloqueio específico com degradação geral do mesmo setor sem inventar recurso',()=>{
+  const a=row('1',{title:'Emissão de guias',description:'Não conseguimos gerar as guias.'})
+  const b=row('2',{title:'Lentidão geral',description:'Todo o setor está com lentidão.'})
+  assert.equal(analyzeTicketQueue([a,b],today).get('1').triage.relations[0].type,'shared')
+})
+test('possível duplicidade entre usuários distintos, nunca altera chamados',()=>{
+  const a=row('1',{title:'Erro ao emitir guias no Medicsys',description:'Não conseguimos emitir guias no Medicsys, mensagem de falha.'})
+  const b=row('2',{title:a.title,description:a.description,requester_name:'João'})
+  const q=analyzeTicketQueue([a,b],today)
+  assert.equal(q.get('1').triage.relations[0].type,'duplicate')
+  assert.match(q.get('1').triage.correlation,/Possível duplicidade/)
+})
+test('não associa apenas departamento, chamados encerrados ou outros workspaces',()=>{
+  const a=row('1',{title:'Falha de emissão no Medicsys',description:'Não conseguimos emitir guias no Medicsys.'})
+  const unrelated=row('2',{title:'Erro na impressora Zebra',description:'Não conseguimos imprimir etiquetas na impressora Zebra.'})
+  const other=row('3',{title:a.title,description:a.description,workspace_id:'ws-b'})
+  const closed=row('4',{title:a.title,description:a.description,status:'resolvido'})
+  const distant=row('5',{title:a.title,description:a.description,opened_at:'2026-02-01T12:00:00Z'})
+  const q=analyzeTicketQueue([a,unrelated,other,closed,distant],today)
+  assert.deepEqual(q.get('1').triage.relations,[]);assert.match(q.get('1').triage.correlation,/Sem correlação consistente/)
+  assert.equal(q.get('4').level,'ok')
+})
+test('negação, recuperação posterior e demanda preventiva não viram incidentes',()=>{
+  const neg=analyzeTicketFull(row('1',{title:'Verificação',description:'Não houve falhas nem lentidão. Sistema funcionando normalmente.'}),today)
+  assert.equal(neg.level,'ok')
+  const recovered=analyzeTicketFull(row('2',{title:'Falha no Medicsys',description:'Não conseguimos emitir guias.',comments:[comment('Sistema voltou a funcionar normalmente.')] }),today)
+  assert.equal(recovered.level,'ok')
+  const preventive=analyzeTicketFull(row('3',{title:'Configuração de rotina',description:'Solicito configuração para evitar falhas no processamento.'}),today)
+  assert.equal(preventive.level,'ok')
+})
+test('prévia isolada não finge ter consultado a fila',()=>{
+  assert.match(analyzeTicketFull(row('1'),today).triage.correlation,/não consultada/)
+})
+test('processamento parcial sem palavra erro gera investigação do lote',()=>{
+  const a=analyzeTicketFull(row('1',{title:'Importação de registros',description:'Na carga de 300 registros, só processa 5. O restante fica pendente.'}),today)
+  assert.equal(a.level,'critical');assert.match(a.triage.nextAction,/reprocessar/)
+})
+test('atualização recente de chamado antigo participa da janela de correlação',()=>{
+  const a=row('1',{opened_at:'2026-02-01T12:00:00Z',title:'Emissão Medicsys',description:'Falha na emissão de guias Medicsys.',comments:[comment('Ainda não conseguimos emitir guias no Medicsys.')]})
+  const b=row('2',{title:'Lentidão Medicsys',description:'Lentidão no Medicsys.'})
+  assert.equal(analyzeTicketQueue([a,b],today).get('1').triage.relations[0].type,'shared')
 })

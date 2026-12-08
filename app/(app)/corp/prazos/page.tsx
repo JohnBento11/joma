@@ -1,4 +1,4 @@
-import {analyzeTicketFull,operationalDate,riskRank} from '@/lib/intelligence'
+import {analyzeTicketQueue,operationalDate,riskRank} from '@/lib/intelligence'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import TicketCard from '@/components/ticket-card'
@@ -10,7 +10,7 @@ export default async function Prazos({searchParams}:{searchParams:Promise<Record
   const {data,error}=await loadTicketRows(sb,LIST_SELECT,true)
   const {people,names}=await loadTeam(sb);const today=todayStr(),tom=addDays(today,1),w=addDays(today,7)
   const open=((data??[]) as unknown as Ticket[]).filter(t=>!CLOSED.includes(t.status))
-  const analysis=new Map(open.map(t=>[t.id,analyzeTicketFull(t,today)]))
+  const analysis=analyzeTicketQueue(open,today)
   const date=(t:Ticket)=>operationalDate(t,analysis.get(t.id)!)
   open.sort((a,b)=>riskRank(analysis.get(a.id)!)-riskRank(analysis.get(b.id)!)||(date(a)??'9999').localeCompare(date(b)??'9999')||PRIO_RANK[a.priority]-PRIO_RANK[b.priority])
   const groups:[string,Ticket[]][]=[

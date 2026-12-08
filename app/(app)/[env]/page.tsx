@@ -4,7 +4,7 @@ import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
 import Link from 'next/link'
 import {CLOSED,PRIO,PRIO_COLOR,loadTicketRows,type Ticket} from '@/lib/tickets'
-import {ANALYSIS_SELECT,analyzeTicketFull,riskRank,operationalDate,type TicketLike} from '@/lib/intelligence'
+import {ANALYSIS_SELECT,analyzeTicketQueue,riskRank,operationalDate,type TicketLike} from '@/lib/intelligence'
 import {IntelligenceSummary} from '@/components/ticket-intelligence'
 import {addTask,toggleTask} from '@/app/actions'
 type T={id:string;title:string;due_date:string|null;status:string}
@@ -20,11 +20,12 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
     env==='corp'?loadTicketRows(sb,ANALYSIS_SELECT,true):Promise.resolve({data:[] as unknown[],error:null})
   ])
   const all:T[]=data??[]
-  const tickets=(ticketRows??[]) as unknown as (TicketLike & Pick<Ticket,'id'|'number'|'priority'>)[]
+  const tickets=(ticketRows??[]) as unknown as (TicketLike & Pick<Ticket,'id'|'number'|'priority'|'workspace_id'|'department'|'requester_name'>)[]
   const active=tickets.filter(t=>!CLOSED.includes(t.status))
   const tz='America/Sao_Paulo',now=new Date()
   const today=now.toLocaleDateString('en-CA',{timeZone:tz})
-  const analyzed=active.map(t=>({t,a:analyzeTicketFull(t,today)})).sort((x,y)=>riskRank(x.a)-riskRank(y.a)||(operationalDate(x.t,x.a)??'9999').localeCompare(operationalDate(y.t,y.a)??'9999'))
+  const queue=analyzeTicketQueue(active,today)
+  const analyzed=active.map(t=>({t,a:queue.get(t.id)!})).sort((x,y)=>riskRank(x.a)-riskRank(y.a)||(operationalDate(x.t,x.a)??'9999').localeCompare(operationalDate(y.t,y.a)??'9999'))
   const critical=analyzed.filter(x=>x.a.level==='critical')
   const warning=analyzed.filter(x=>x.a.level==='warning')
   const unknown=analyzed.filter(x=>x.a.level==='ok'&&!x.a.needDate)
@@ -46,7 +47,7 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
     <Erro msg={sp.erro}/>
 
     {env==='corp'&&<section className="joma-brief space-y-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-accent">Inteligência JOMA · Radar operacional</p><h2 className="mt-1 text-xl font-semibold">O que merece sua atenção</h2><p className="mt-1 text-sm text-muted">Análise automática de descrições, datas e comentários dos chamados.</p></div><Link href="/corp/chamados" className="joma-link text-sm font-semibold text-accent">Ver todos os chamados →</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-accent">Inteligência JOMA · Radar operacional</p><h2 className="mt-1 text-xl font-semibold">O que merece sua atenção</h2><p className="mt-1 text-sm text-muted">Análise de riscos, atualizações e possíveis relações na fila.</p></div><Link href="/corp/chamados" className="joma-link text-sm font-semibold text-accent">Ver todos os chamados →</Link></div>
       {ticketError?<p role="alert" className="joma-insight joma-insight-critical text-sm">Não foi possível consultar os chamados. Atualize a página para obter uma análise confiável.</p>:<>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[{n:active.length,l:'Abertos',risk:''},{n:critical.length,l:'Requerem ação',risk:'critical'},{n:warning.length,l:'Acompanhar',risk:'warning'},{n:unknown.length,l:'Prazo não confirmado',risk:'info'}].map(k=><Link key={k.risk} href={`/corp/chamados?risk=${k.risk}`} className={`joma-metric joma-metric-${k.risk||'all'}`}><span className="text-xs font-medium">{k.l}</span><strong className="block text-3xl tabular-nums">{k.n}</strong></Link>)}</div>
       {alerts.length?<ul className="grid gap-3 xl:grid-cols-2">{alerts.map(({t,a})=><li key={t.id} className="rounded-xl border border-line bg-surface p-3">

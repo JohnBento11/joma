@@ -1,3 +1,4 @@
+import {inspectOperation,correlateQueue,type Incident,type QueueTicket,type Relation} from './operational-risk'
 import {CLOSED, type Ticket, daysTo, fmt, tz, addDays} from '@/lib/tickets'
 
 /* ──────────────────────────────────────────────────────────────
@@ -27,6 +28,7 @@ export type Analysis = {
   domain?: string
   evidence?: string
   leadPolicy?: boolean
+  triage?: {classification:'Requer ação'|'Acompanhar'|'Prazo não confirmado'|'Sem alerta identificado';summary:string;correlation:string;alert:string;nextAction:string;relations:Relation[]}
 }
 
 type CommentLike = {body: string; created_at: string}
@@ -171,7 +173,7 @@ const RISK_WORDS = ['atrasad', 'nao chegou', 'sem previsao', 'indisponivel', 'ca
 const nearWindow=(date:string|null,today:string)=>!!date&&daysTo(date,today)>=0&&daysTo(date,today)<=1
 const SEVERITY: Record<Level, number> = {critical: 0, warning: 1, info: 2, ok: 3}
 
-export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
+export function analyzeTicketFull(t: TicketLike, today: string, incident:Incident|null=inspectOperation(t), relations?:Relation[]): Analysis {
   const empty: Analysis = {level: 'ok', headline: 'Chamado encerrado.', findings: [], needDate: null, etaDate: null, leadDays: null}
   if (CLOSED.includes(t.status)) return empty
 
@@ -335,10 +337,15 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
     level:toNeed!==null&&toNeed<=1?'critical':'warning',title:'Janela operacional com horário limite',
     message:`O texto indica uma janela em ${fmt(needDate)} às ${needTime}. Um prazo registrado somente por dia não garante atendimento antes do corte.`,action:action('near')})
   const impactText=normalize([t.description,t.impact,lastText].filter(Boolean).join(' '))
-  const blocked=/\b(nao (?:consegue|conseguimos|conseguem|funciona|permite|abre|acessa|pode|foi possivel)|sem (?:acesso|conexao|permissao|internet|sistema)|paralisad[oa]|impossibilitad[oa]|interrompid[oa]|impede|tentamos|tentativas|ja (?:reiniciei|reinstalei|testei|tentou|tentamos)|depende de|aguardando aprovacao)\b/.test(impactText)
+  const blocked=!!incident&&incident.kind!=='dependency'
   const undatedWindow=!needDate&&/\b(corte|janela|fechamento|encerramento|transmissao|auditoria|manutencao programada|prazo limite|envio previo)\b/.test(impactText)
-  if(!confirmedDelivery&&undatedWindow)findings.push({level:'warning',title:'Janela operacional sem data confirmada',message:'A descrição menciona um compromisso ou corte operacional, mas não identifiquei com segurança o dia limite.',action:'Confirme com o solicitante a data e o horário de corte, registre a necessidade real e alinhe a execução. '+action('near')})
-  if (!confirmedDelivery && blocked) findings.push({level:toNeed!==null&&toNeed<=3?'critical':'warning',title:'Possível bloqueio de trabalho ou etapa pendente',message:'A descrição relata dificuldade, tentativa anterior ou dependência. Confirme se o impedimento ainda está ativo e qual etapa precisa ser liberada.',action:action('dependency')})
+  if(!confirmedDelivery&&undatedWindow&&!blocked)findings.push({level:'warning',title:'Janela operacional sem data confirmada',message:'A descrição menciona um compromisso ou corte operacional, mas não identifiquei com segurança o dia limite.',action:'Confirme com o solicitante a data e o horário de corte, registre a necessidade real e alinhe a execução. '+action('near')})
+  let operational:Finding|undefined
+  if(!confirmedDelivery&&incident){
+    const related=!!relations?.length
+    operational={level:incident.severity==='critical'||(related&&incident.kind!=='dependency')?'critical':'warning',title:incident.kind==='dependency'?'Dependência operacional':incident.kind==='degradation'?'Degradação do serviço relatada':incident.kind==='batch'?'Falha em processamento ou lote':incident.kind==='integration'?'Possível gargalo de integração':incident.kind==='contention'?'Possível concorrência de recursos':'Impedimento operacional relatado',message:incident.summary,action:incident.action+(related?' Compare horário e sintomas com os chamados relacionados antes de tratar como ocorrências isoladas.':'')}
+    findings.push(operational)
+  }
   if (!confirmedDelivery && nearWindow(needDate,today) && !etaDate && !waitingThird && !blocked && !['novo','pendente'].includes(t.status)) findings.push({level:'warning',title:'Necessidade próxima sem confirmação de atendimento',message:`A necessidade indicada é ${fmt(needDate)}; não há uma previsão confirmada no texto.`,action:action('near')})
   if (confirmedDelivery) findings.push({level:'warning', title:'Atualização indica possível atendimento concluído', message:'O último comentário indica que a entrega ou atendimento já aconteceu, mas o chamado continua aberto.', action:'Confirme com o solicitante se o atendimento foi completo e, se estiver tudo certo, encerre o chamado.'})
 
@@ -357,7 +364,7 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   const last = comments[0]
   {
     const body = normalize(last?.body || fieldsText).replace(/\b(?:sem atraso|nao (?:esta|esta mais|houve) atrasad[oa]|problema resolvido|desbloqueado)\b/g,'')
-    if (!confirmedDelivery && RISK_WORDS.some(w => body.includes(w))) {
+    if (!confirmedDelivery && !incident && RISK_WORDS.filter(w=>['atrasad','nao chegou','sem previsao','cancelad','nao sera possivel','nao ha estoque','sem estoque'].includes(w)).some(w => body.includes(w))) {
       findings.push({
         level: 'warning',
         title: 'O texto indica um possível impedimento',
@@ -368,7 +375,7 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
   }
 
   // J) Não achei a data necessária em um chamado de equipamento
-  if (!needDate) {
+  if (!needDate && !blocked && !confirmedDelivery) {
     findings.push({
       level: 'info',
       title: 'Necessidade sem data confirmada',
@@ -377,19 +384,27 @@ export function analyzeTicketFull(t: TicketLike, today: string): Analysis {
     })
   }
 
-  findings.sort((a, b) => SEVERITY[a.level] - SEVERITY[b.level] || Number(b.title === 'Previsão posterior à necessidade real') - Number(a.title === 'Previsão posterior à necessidade real'))
+  findings.sort((a, b) => Number(b===operational&&blocked)-Number(a===operational&&blocked) || SEVERITY[a.level] - SEVERITY[b.level] || Number(b.title === 'Previsão posterior à necessidade real') - Number(a.title === 'Previsão posterior à necessidade real'))
   const hasCritical = findings.some(f => f.level === 'critical')
   const hasWarning = findings.some(f => f.level === 'warning')
   const level: Analysis['level'] = hasCritical ? 'critical' : hasWarning ? 'warning' : 'ok'
 
   let headline: string
-  if (hasCritical) headline = findings.find(f => f.level === 'critical')!.title
+  if (operational&&findings[0]===operational) headline=operational.title
+  else if (hasCritical) headline = findings.find(f => f.level === 'critical')!.title
   else if (hasWarning) headline = findings.find(f => f.level === 'warning')!.title
   else if (needDate && etaDate) headline = `Previsão compatível: atendimento em ${fmt(etaDate)} e a necessidade é em ${fmt(needDate)}.`
   else if (needDate && toNeed !== null) headline = `Sem conflito de datas identificado: a necessidade é ${fmt(needDate)} (${toNeed === 0 ? 'hoje' : plural(toNeed, 'dia', 'dias')}).`
   else headline = 'Sem alerta identificado; data de necessidade não confirmada.'
 
-  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource, needTime, evidence, domain:DOMAIN_LABEL[domain], leadPolicy:physical}
+  const primary=findings[0]
+  const effectiveRelations=confirmedDelivery?[]:relations??[]
+  const firstRelation=effectiveRelations[0]
+  const correlation=firstRelation?`#${firstRelation.number}: ${firstRelation.type==='duplicate'?'Possível duplicidade':'Possível impacto compartilhado / sintoma colateral'} (${firstRelation.reason}).${effectiveRelations.length>1?' Mais '+(effectiveRelations.length-1)+' possível(is) relação(ões).':''}`:relations===undefined?'Fila não consultada nesta prévia.':'Sem correlação consistente nos chamados abertos analisados.'
+  const classification=level==='critical'?'Requer ação':level==='warning'?'Acompanhar':!needDate?'Prazo não confirmado':'Sem alerta identificado'
+  const secondary=findings.find(f=>f!==primary&&f.level==='critical')
+  const triage:NonNullable<Analysis['triage']>={classification,summary:primary?.message??headline,correlation,alert:operational&&primary===operational?(secondary?secondary.title+'. ':'')+(effectiveRelations.length?'Relação ainda não confirmada; não presuma causa comum.':'Não presuma causa raiz sem reproduzir e verificar o alcance.'):(primary?.level==='critical'||primary?.level==='warning'?primary.title:!needDate?'Não há necessidade real confirmada.':'Nenhum alerta identificado.'),nextAction:primary?.action??'Acompanhe novas atualizações; mantenha o andamento registrado.',relations:effectiveRelations}
+  return {level, headline, findings, needDate, etaDate, leadDays, needSource, etaSource, needTime, evidence, domain:DOMAIN_LABEL[domain], leadPolicy:physical,triage}
 }
 
 /** Compatível com o código antigo: devolve só os alertas (crítico e atenção). */
@@ -400,4 +415,11 @@ export function analyzeTicket(t: TicketLike, today: string): IntelligenceFinding
 
 export const riskRank = (a: Analysis) => (a.level === 'critical' ? 0 : a.level === 'warning' ? 1 : 2)
 export const operationalDate = (t: TicketLike, a: Analysis) => [a.needDate, t.due_date].filter((v): v is string => !!v).sort()[0] ?? null
-export const ANALYSIS_SELECT = 'id,number,title,description,equipment,category,attention,impact,dependencies,next_action,notes,opened_at,updated_at,due_date,scheduled_date,status,priority,comments:ticket_comments(body,created_at)'
+// Analisa a fila inteira antes de aplicar filtros e paginação. RLS continua
+// protegendo a consulta; as relações são restritas ao mesmo workspace.
+export function analyzeTicketQueue(tickets:QueueTicket[],today:string):Map<string,Analysis>{
+  const incidents=new Map(tickets.map(t=>[t.id,inspectOperation(t)]))
+  const relations=correlateQueue(tickets,incidents)
+  return new Map(tickets.map(t=>[t.id,analyzeTicketFull(t,today,incidents.get(t.id)??null,relations.get(t.id)??[])]))
+}
+export const ANALYSIS_SELECT = 'id,number,workspace_id,department,requester_name,title,description,equipment,category,attention,impact,dependencies,next_action,notes,opened_at,updated_at,due_date,scheduled_date,status,priority,comments:ticket_comments(body,created_at)'

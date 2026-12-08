@@ -1,4 +1,4 @@
-import {analyzeTicketFull,riskRank,operationalDate} from '@/lib/intelligence'
+import {analyzeTicketQueue,riskRank,operationalDate} from '@/lib/intelligence'
 import {createClient} from '@/lib/supabase/server'
 import TicketCard from '@/components/ticket-card'
 import {inp,F} from '@/components/form-fields'
@@ -13,7 +13,7 @@ export default async function Chamados({searchParams}:{searchParams:Promise<Reco
   const [{data,error},{people,names}]=await Promise.all([loadTicketRows(sb,LIST_SELECT,!sp.ticket&&(!sp.status||sp.status==='abertos')),loadTeam(sb)])
   const all=(data??[]) as unknown as Ticket[]
   const today=todayStr()
-  const analysis=new Map(all.map(t=>[t.id,analyzeTicketFull(t,today)]))
+  const analysis=analyzeTicketQueue(all,today)
   const active=all.filter(t=>!CLOSED.includes(t.status))
   const count=(level:string)=>active.filter(t=>analysis.get(t.id)?.level===level).length
   const risk=sp.risk??''
