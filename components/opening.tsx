@@ -48,6 +48,9 @@ function Film({progress}:{progress:MotionValue<number>}){
   const fallbackX=useTransform(progress,[0,1],['0%','-3%'])
   const frame=useRef<number|null>(null)
   const failed=useRef(false)
+  const mobile=useRef(false)
+  const primed=useRef(false)
+  const triedAlternate=useRef(false)
   const reduced=useReducedMotion()
   const [source,setSource]=useState<'fullhd30'|'hd30'|null>(null)
   const seekStarted=useRef<number|null>(null)
@@ -56,12 +59,13 @@ function Film({progress}:{progress:MotionValue<number>}){
     if(reduced){setSource(null);return}
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
     const desktop=window.matchMedia('(min-width: 1024px)').matches
-    failed.current=false;setSource(openingQuality({desktop,reduced:!!reduced,saveData:connection?.saveData,effectiveType:connection?.effectiveType}))
+    mobile.current=window.matchMedia('(pointer: coarse)').matches
+    triedAlternate.current=false;failed.current=false;setSource(openingQuality({desktop,reduced:!!reduced,saveData:connection?.saveData,effectiveType:connection?.effectiveType}))
   },[reduced])
   const seek=useCallback(()=>{
     frame.current=null
     const v=video.current
-    if(!v||failed.current||reduced||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return
+    if(!v||failed.current||reduced||(mobile.current&&!primed.current)||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return
     const time=scrollToVideoTime(latest.current,v.duration)
     if(Math.abs(v.currentTime-time)>=.5/OPENING_FPS){try{seekStarted.current=performance.now();v.currentTime=time}catch{seekStarted.current=null}}
   },[reduced])
@@ -70,19 +74,43 @@ function Film({progress}:{progress:MotionValue<number>}){
     setHasFrame(true)
     const started=seekStarted.current
     seekStarted.current=null
-    if(source==='fullhd30'&&started!==null){
+    if(source==='fullhd30'&&!mobile.current&&started!==null){
       slowSeeks.current=performance.now()-started>150?slowSeeks.current+1:0
       if(slowSeeks.current>=3){slowSeeks.current=0;setSource('hd30');return}
     }
     schedule()
   },[source,schedule])
-  useEffect(()=>{setHasFrame(false);seekStarted.current=null;slowSeeks.current=0;failed.current=false;video.current?.classList.remove('opening-film-error');schedule()},[source,schedule])
+  const prime=useCallback(()=>{
+    const v=video.current
+    if(!v||!source||reduced||!mobile.current||primed.current)return
+    v.muted=true
+    v.defaultMuted=true
+    v.playsInline=true
+    v.play().then(()=>{
+      if(video.current!==v)return
+      v.pause()
+      primed.current=true
+      setHasFrame(true)
+      schedule()
+    }).catch(()=>{/* Safari may require a trusted touch; retry on the next gesture. */})
+  },[source,reduced,schedule])
+  useEffect(()=>{
+    setHasFrame(false);primed.current=false;seekStarted.current=null;slowSeeks.current=0;failed.current=false
+    const v=video.current
+    v?.classList.remove('opening-film-error')
+    if(source&&v){v.load();prime()}
+    schedule()
+    const unlock=()=>prime()
+    window.addEventListener('touchstart',unlock,{passive:true})
+    window.addEventListener('pointerdown',unlock,{passive:true})
+    return()=>{window.removeEventListener('touchstart',unlock);window.removeEventListener('pointerdown',unlock)}
+  },[source,schedule,prime])
   useMotionValueEvent(progress,'change',value=>{latest.current=value;schedule()})
   useEffect(()=>{latest.current=progress.get();schedule();return()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null}},[progress,schedule])
   return <div className="opening-film">
     {!hasFrame&&<motion.div aria-hidden className="absolute inset-0 bg-cover bg-center md:hidden" style={{backgroundImage:"url(/media/joma-opening-hd.webp)",scale:reduced?1:fallbackScale,x:reduced?0:fallbackX}}/>}
     <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='fullhd30'?"/media/joma-opening-fullhd30.webp":"/media/joma-opening-hd.webp"} muted playsInline style={{opacity:hasFrame?1:0}} preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
-      onLoadedMetadata={schedule} onLoadedData={()=>{schedule();if(video.current&&latest.current===0)setHasFrame(true)}} onCanPlay={schedule} onSeeked={onSeeked} onError={()=>{if(source==='fullhd30'){failed.current=false;setSource('hd30');return}if(source){setHasFrame(false);failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
+      onLoadedMetadata={()=>{prime();schedule()}} onLoadedData={()=>{prime();schedule();if(!mobile.current&&video.current&&latest.current===0)setHasFrame(true)}} onCanPlay={()=>{prime();schedule()}} onSeeked={onSeeked} onError={()=>{if(source&&!triedAlternate.current){triedAlternate.current=true;failed.current=false;setSource(source==='fullhd30'?'hd30':'fullhd30');return}if(source){setHasFrame(false);failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
   </div>
 }
 
