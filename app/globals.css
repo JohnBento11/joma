@@ -298,3 +298,39 @@ button.bg-accent:active,a.bg-accent:active{transform:scale(.97)}
 }
 
 .joma-font{--font:"Sora Variable",system-ui,sans-serif}
+
+
+/* Responsive workspace: preserve desktop, adapt narrow and touch screens. */
+.enterprise-shell{min-inline-size:0;max-inline-size:100%}
+.enterprise-shell main{min-inline-size:0;max-inline-size:100%;overflow-x:auto}
+@media screen and (max-width:1023px){
+ .enterprise-shell main{padding:clamp(.75rem,2vw,1.25rem)}
+ .enterprise-shell main :where(section,article,form,fieldset,.grid,.flex){min-inline-size:0}
+ .enterprise-shell main :where(img,video,canvas){max-inline-size:100%;height:auto}
+ .enterprise-shell main :where(h1,h2,h3,p,label){overflow-wrap:anywhere}
+ .enterprise-shell main :where(input:not([type=checkbox]):not([type=radio]),select,textarea){max-inline-size:100%;min-inline-size:0}
+}
+@media screen and (max-width:767px){
+ .enterprise-shell main{padding-inline:max(.875rem,env(safe-area-inset-left)) max(.875rem,env(safe-area-inset-right));padding-bottom:1.25rem}
+ .enterprise-shell main :where(.grid-cols-3,.grid-cols-4,.grid-cols-5,.grid-cols-6,.grid-cols-12){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .enterprise-shell main form :where(.grid-cols-2,.grid-cols-3,.grid-cols-4){grid-template-columns:minmax(0,1fr)}
+ .enterprise-shell main :where(.grid)>*{min-width:0}
+ .enterprise-shell main :where(.flex.justify-between){flex-wrap:wrap;row-gap:.5rem}
+ .enterprise-shell main :where(.overflow-x-auto){max-width:100%}
+ .enterprise-shell main table{max-width:100%}
+ .enterprise-shell main :where(h1){font-size:clamp(1.25rem,5.5vw,1.65rem);line-height:1.25}
+ .enterprise-shell main :where(input,select,textarea){font-size:16px!important}
+ .enterprise-shell [role=dialog]{max-width:calc(100vw - 1.5rem);max-height:calc(100dvh - 2rem);overflow-y:auto}
+ .enterprise-shell .joma-workspace-heading{align-items:flex-start;flex-direction:column;gap:.75rem}
+ .enterprise-shell .joma-search-bar>label{flex-basis:100%}
+ .enterprise-shell .joma-ticket-command,.enterprise-shell .joma-risk-tab,.enterprise-shell .joma-new-ticket-trigger{min-height:44px}
+ .enterprise-shell .joma-ticket-row{grid-template-columns:minmax(0,1fr);padding:.85rem}
+ .enterprise-shell .joma-ticket-actions{flex-wrap:wrap}
+ .enterprise-shell .joma-metric{padding:.75rem;overflow-wrap:anywhere}
+ .enterprise-shell .joma-group .joma-ticket-card{animation-delay:0s}
+ .enterprise-shell>nav{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ .enterprise-shell>nav>a,.enterprise-shell>nav>button{min-width:0;text-align:center;font-size:clamp(9px,2.65vw,11px)}
+}
+@media screen and (max-width:360px){
+ .enterprise-shell main :where(.grid-cols-2,.grid-cols-3,.grid-cols-4,.grid-cols-5,.grid-cols-6){grid-template-columns:minmax(0,1fr)}
+}
