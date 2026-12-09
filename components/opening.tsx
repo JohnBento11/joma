@@ -43,6 +43,9 @@ function ProgressSegment({progress,index,label}:{progress:MotionValue<number>;in
 function Film({progress}:{progress:MotionValue<number>}){
   const video=useRef<HTMLVideoElement>(null)
   const latest=useRef(0)
+  const [hasFrame,setHasFrame]=useState(false)
+  const fallbackScale=useTransform(progress,[0,1],[1,1.22])
+  const fallbackX=useTransform(progress,[0,1],['0%','-3%'])
   const frame=useRef<number|null>(null)
   const failed=useRef(false)
   const reduced=useReducedMotion()
@@ -64,6 +67,7 @@ function Film({progress}:{progress:MotionValue<number>}){
   },[reduced])
   const schedule=useCallback(()=>{if(frame.current===null)frame.current=requestAnimationFrame(seek)},[seek])
   const onSeeked=useCallback(()=>{
+    setHasFrame(true)
     const started=seekStarted.current
     seekStarted.current=null
     if(source==='fullhd30'&&started!==null){
@@ -72,12 +76,13 @@ function Film({progress}:{progress:MotionValue<number>}){
     }
     schedule()
   },[source,schedule])
-  useEffect(()=>{seekStarted.current=null;slowSeeks.current=0;failed.current=false;video.current?.classList.remove('opening-film-error');schedule()},[source,schedule])
+  useEffect(()=>{setHasFrame(false);seekStarted.current=null;slowSeeks.current=0;failed.current=false;video.current?.classList.remove('opening-film-error');schedule()},[source,schedule])
   useMotionValueEvent(progress,'change',value=>{latest.current=value;schedule()})
   useEffect(()=>{latest.current=progress.get();schedule();return()=>{if(frame.current!==null)cancelAnimationFrame(frame.current);frame.current=null}},[progress,schedule])
   return <div className="opening-film">
-    <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='fullhd30'?"/media/joma-opening-fullhd30.webp":"/media/joma-opening-hd.webp"} muted playsInline preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
-      onLoadedMetadata={schedule} onCanPlay={schedule} onSeeked={onSeeked} onError={()=>{if(source==='fullhd30'){failed.current=false;setSource('hd30');return}if(source){failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
+    {!hasFrame&&<motion.div aria-hidden className="absolute inset-0 bg-cover bg-center md:hidden" style={{backgroundImage:"url(/media/joma-opening-hd.webp)",scale:reduced?1:fallbackScale,x:reduced?0:fallbackX}}/>}
+    <video ref={video} src={source?"/media/joma-opening-"+source+".mp4":undefined} poster={source==='fullhd30'?"/media/joma-opening-fullhd30.webp":"/media/joma-opening-hd.webp"} muted playsInline style={{opacity:hasFrame?1:0}} preload={reduced?"none":"auto"} disablePictureInPicture aria-hidden tabIndex={-1}
+      onLoadedMetadata={schedule} onLoadedData={()=>{schedule();if(video.current&&latest.current===0)setHasFrame(true)}} onCanPlay={schedule} onSeeked={onSeeked} onError={()=>{if(source==='fullhd30'){failed.current=false;setSource('hd30');return}if(source){setHasFrame(false);failed.current=true;video.current?.classList.add('opening-film-error')}}}/>
   </div>
 }
 
