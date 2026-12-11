@@ -1,56 +1,59 @@
-import type {TicketLike,Analysis} from '@/lib/intelligence'
+import type {TicketLike,Analysis,Finding} from '@/lib/intelligence'
 
-export type PracticalGuide={title:string;steps:string[];interpretation:string[];handoff:string;matched:boolean}
-const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-/** Only offers non-destructive, authorized diagnostic suggestions. Never claims tests were run. */
+export type PracticalGuide={title:string;steps:string[];interpretation:string[];handoff:string;matched:boolean;basis:string[]}
+const clean=(s?:string|null)=>s?.trim()??''
+const uniq=(items:string[])=>[...new Set(items.filter(Boolean))]
+const latest=(t:TicketLike)=>[...(t.comments??[])].sort((a,b)=>b.created_at.localeCompare(a.created_at))[0]
+const relevant=(f:Finding)=>f.level==='critical'||f.level==='warning'||f.level==='info'
+/** Plans from the ticket's structured, explainable findings and chronological updates.
+ * No classification from isolated keywords, and no claim of unrestricted semantic AI.
+ * A future authorized LLM can interpret the narrative into validated typed facts.
+ */
 export function practicalGuide(t:TicketLike,a:Analysis):PracticalGuide{
- const s=norm([t.title,t.description,t.category,t.equipment,t.impact,t.notes,...(t.comments??[]).map(c=>c.body)].filter(Boolean).join(' '))
- const has=(r:RegExp)=>r.test(s)
- if(has(/(lentidao|lento|quedas?|intermitent|instabil|sem acesso|desconect)/)&&has(/(rede|conex|servidor|internet|vpn|wi.?fi|sistema)/)){
-  return {title:'Verificar onde a conexão está falhando',matched:true,steps:[
-   'Pergunte a 2 pessoas afetadas: qual sistema falha, desde quando e se acontece no cabo, Wi-Fi ou VPN. Anote o horário.',
-   'Em um computador afetado, abra o Prompt de Comando e execute ipconfig /all. Anote o gateway e o DNS; não publique os endereços em locais externos.',
-   'Teste ping -n 20 IP_DO_GATEWAY usando o endereço encontrado. Depois teste ping -n 20 IP_DO_SERVIDOR com o endereço autorizado do servidor afetado. Alguns servidores bloqueiam ping: falta de resposta isolada não confirma falha.',
-   'Repita o teste em outro computador ou setor autorizado. Se houver monitoramento disponível, confira alertas no mesmo horário.',
-   'Registre quais testes falharam, em quais computadores e horários; encaminhe à equipe de redes ou infraestrutura se o problema atingir vários usuários.'
-  ],interpretation:[
-   'Falha até o gateway em apenas um computador: comece pelo cabo, Wi-Fi e configuração desse computador.',
-   'Vários computadores com falha até o gateway: peça verificação do switch, Wi-Fi ou rede local.',
-   'Gateway responde, mas o sistema continua lento: confira DNS, aplicação, rota e servidor com a equipe responsável.'
-  ],handoff:'Setores afetados, horários, sistemas, resultados dos testes e se o problema ocorre em mais de um computador.'}
- }
- if(has(/(senha|login|autentic|bloquead|acesso negado|permissao)/)){
-  return {title:'Descobrir por que o acesso não funciona',matched:true,steps:[
-   'Confirme qual sistema apresenta o erro e copie a mensagem exata, sem pedir a senha do usuário.',
-   'Verifique se o problema ocorre apenas com essa pessoa ou também com outros usuários autorizados.',
-   'Confirme a conta utilizada, se o usuário está ativo e se possui a permissão esperada, conforme seu nível de acesso.',
-   'Se houver bloqueio ou falta de permissão, siga o fluxo de aprovação e desbloqueio da empresa. Não conceda acesso por conta própria.',
-   'Teste novamente com o usuário e registre o resultado.'
-  ],interpretation:['Apenas uma conta afetada: investigar conta, bloqueio e permissões.','Várias contas afetadas: verificar indisponibilidade do serviço de autenticação.'],handoff:'Sistema, erro exato, horário, quantidade de usuários afetados e verificações já feitas.'}
- }
- if(has(/(impressora|impressao|fila de impressao|nao imprime)/)){
-  return {title:'Verificar a impressão sem alterar configurações às cegas',matched:true,steps:[
-   'Confirme qual impressora está envolvida, a mensagem de erro e se outras pessoas conseguem imprimir.',
-   'Confira papel, atolamento, estado do equipamento e conexão de rede.',
-   'Verifique se há trabalhos parados na fila e se a impressora correta está selecionada.',
-   'Faça uma impressão de teste autorizada. Não apague filas compartilhadas sem avaliar o impacto.',
-   'Registre o resultado e encaminhe para manutenção se houver falha física.'
-  ],interpretation:['Só um computador falha: verificar driver, fila e configuração local.','Todos falham: verificar equipamento, rede e serviço de impressão.'],handoff:'Modelo, local, mensagem, testes realizados e quantidade de usuários afetados.'}
+ const findings=a.findings.filter(relevant)
+ const last=latest(t)
+ const context=uniq([
+  clean(t.impact)&&'Impacto informado: '+clean(t.impact),
+  clean(t.dependencies)&&'Dependência registrada: '+clean(t.dependencies),
+  last?.body&&'Último comentário: '+last.body.trim().slice(0,180),
+  a.needDate&&'Data necessária identificada: '+a.needDate,
+  a.etaDate&&'Previsão identificada: '+a.etaDate,
+  ...findings.slice(0,3).map(f=>'Achado: '+f.title)
+ ].filter((x):x is string=>!!x))
+ const steps:string[]=[]
+ const interpretations:string[]=[]
+ const add=(step:string)=>{if(!steps.includes(step))steps.push(step)}
+ const top=findings[0]
+ if(last?.body)add('Leia a última atualização do chamado e confirme com o responsável se ela ainda representa a situação atual. Não repita uma tentativa já registrada sem motivo.')
+ if(t.status==='aguardando_terceiro'||t.status==='aguardando_usuario'){
+  add('Identifique exatamente quem precisa responder e qual informação ou autorização está faltando.')
+  add('Solicite esse retorno, combine quando verificar novamente e registre o contato no chamado.')
  }
  if(a.needDate&&a.etaDate&&a.etaDate>a.needDate){
-  return {title:'Evitar que a necessidade fique sem atendimento',matched:true,steps:[
-   'Confirme com o solicitante a data em que o recurso realmente precisa estar disponível.',
-   'Confirme com o fornecedor ou responsável se a previsão de entrega ainda está válida.',
-   'Se a previsão for posterior à necessidade, consulte a disponibilidade de alternativa temporária autorizada.',
-   'Informe ao solicitante a situação e combine o próximo retorno.',
-   'Registre no chamado a previsão confirmada, a alternativa e quem ficou responsável.'
-  ],interpretation:['A entrega ocorrerá depois da necessidade: sinalize o risco e busque alternativa autorizada.','A previsão foi antecipada: atualize o registro e reavalie o alerta.'],handoff:'Data de necessidade, previsão confirmada, impacto e alternativa possível.'}
+  add('Confirme com o solicitante se a necessidade em '+a.needDate+' continua válida.')
+  add('Confirme com o responsável a previsão de '+a.etaDate+' e pergunte se existe alternativa temporária autorizada.')
+  interpretations.push('Se a previsão continuar posterior à necessidade, informe o risco ao responsável e combine uma alternativa ou novo prazo.')
  }
- return {title:'Primeiros passos para investigar este chamado',matched:false,steps:[
-  'Entre em contato com o solicitante e confirme o que exatamente não funciona, desde quando e qual mensagem aparece.',
-  'Pergunte se o problema acontece com outras pessoas ou apenas em um computador.',
-  'Tente reproduzir o problema de forma segura e autorizada. Anote o horário e o resultado.',
-  'Verifique se houve alguma mudança recente no equipamento, sistema ou acesso.',
-  'Registre os resultados no chamado e, se necessário, encaminhe à equipe responsável com essas informações.'
- ],interpretation:['Apenas uma pessoa afetada: comece pelas configurações e pelo equipamento local.','Várias pessoas afetadas: verifique se existe uma falha compartilhada.'],handoff:'Sintoma exato, alcance, horário, erro apresentado e testes já realizados.'}
+ if(a.needDate&&!a.etaDate&&findings.some(f=>/previsão|dependência|necessidade/i.test(f.title))){
+  add('Pergunte ao responsável pela etapa pendente qual é a previsão real e registre a resposta.')
+ }
+ if(top?.action)add('Providência indicada pela análise: '+top.action)
+ if(clean(t.next_action))add('Verifique a ação que já estava combinada no chamado: '+t.next_action!.trim()+'. Confirme se foi executada antes de criar outra.')
+ if(a.triage?.relations?.length){
+  add('Confira os chamados relacionados indicados pelo JOMA e compare horário, usuários e sintomas antes de assumir que são o mesmo problema.')
+ }
+ if(!steps.length||steps.length<3){
+  add('Confirme com o solicitante qual atividade está impedida, desde quando e quem mais foi afetado. Anote a resposta.')
+  add('Leia a descrição e os comentários em ordem cronológica. Separe o que já foi testado do que ainda falta verificar.')
+  add('Escolha um teste seguro e autorizado para a hipótese mais provável, registre o resultado e só então decida o próximo passo.')
+ }
+ if(!interpretations.length)interpretations.push('Se o teste confirmar o problema, registre a evidência e encaminhe ao responsável pela etapa afetada. Se não confirmar, revise a hipótese antes de repetir procedimentos.')
+ return {
+  title:top?.title??'Entender o problema antes de agir',
+  steps:steps.slice(0,6),
+  interpretation:interpretations,
+  handoff:'Descreva o sintoma real, quem foi afetado, o que já foi feito, resultados observados, horário e qual etapa depende de outra pessoa.',
+  matched:!!top,
+  basis:context
+ }
 }
