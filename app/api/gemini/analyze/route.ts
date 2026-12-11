@@ -74,6 +74,6 @@ export async function POST(req:NextRequest){
   let result:unknown
   try{result=JSON.parse(raw)}catch{return NextResponse.json({error:'O Gemini retornou uma resposta incompleta. Tente novamente.'},{status:502})}
   if(!result||typeof result!=='object'||typeof (result as {resumo?:unknown}).resumo!=='string'||!Array.isArray((result as {passos?:unknown}).passos))return NextResponse.json({error:'A análise veio em formato inesperado.'},{status:502})
-  return NextResponse.json({analysis:result,model}),{headers:{'Cache-Control':'no-store'}})
+  return NextResponse.json({analysis:result,model},{headers:{'Cache-Control':'no-store'}})
  }catch(e){const timeout=e instanceof Error&&e.name==='AbortError';const reason=e instanceof Error?e.message:'';if(reason==='NO_COMPATIBLE_MODEL')return NextResponse.json({error:'Sua chave não possui nenhum modelo Gemini compatível com geração de texto. Verifique os modelos habilitados no Google AI Studio.'},{status:502});if(reason.startsWith('MODEL_LIST_'))return NextResponse.json({error:'Não foi possível listar os modelos disponíveis para esta chave no Google AI Studio (HTTP '+reason.slice(11)+'). Verifique a chave e as permissões.'},{status:502});console.error('JOMA Gemini request failed',timeout?'timeout':e instanceof Error?e.name:'unknown');return NextResponse.json({error:timeout?'O Gemini demorou mais de 25 segundos para responder. Tente novamente.':'Não foi possível concluir a análise. Verifique os logs do servidor.'},{status:timeout?504:500})}
 }
