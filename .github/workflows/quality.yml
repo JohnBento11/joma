@@ -1,0 +1,22 @@
+name: JOMA quality gate
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/joma-attention-intelligence
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Intelligence and attention regression
+        run: npm test
+      - name: TypeScript
+        run: npx tsc --noEmit
