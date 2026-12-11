@@ -61,7 +61,7 @@ export function buildAttentionItems(rows:{t:Row;a:Analysis}[]):AttentionItem[]{
    reason:first?.message||a.headline||'Há informações que precisam ser verificadas.',
    evidence,
    nextAction:first?.action||a.triage?.nextAction||'Verifique o contexto original antes de agir.',
-   confidence:evidence?'source-identified':'requires-confirmation',
+   confidence:(evidence?'source-identified':'requires-confirmation') as AttentionItem['confidence'],
   }
  }).sort((a,b)=>rank[a.priority]-rank[b.priority]||a.ticketNumber-b.ticketNumber)
 }
