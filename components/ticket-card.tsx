@@ -8,7 +8,7 @@ import DeleteButton from '@/components/delete-button'
 import {deleteTicket,updateTicket,addCheck,toggleCheck,getTicketDetails,setTicketResolved} from '@/lib/ticket-actions'
 import {type Ticket,type TicketListRow,type Person,STATUS,PRIO,PRIO_COLOR,CLOSED,fmt,tz} from '@/lib/tickets'
 import {analyzeTicketFull,riskKey,type Analysis} from '@/lib/intelligence'
-import {IntelligenceDetails,IntelligenceSummary} from '@/components/ticket-intelligence'
+import GeminiTicketAnalysis from '@/components/gemini-ticket-analysis'
 import {AnimatePresence,motion,useReducedMotion} from 'motion/react'
 import {BRAND_EASE,BRAND_MOTION,panelEnter,panelVisible,panelExit} from '@/lib/brand-motion'
 import {F,inp} from '@/components/form-fields'
@@ -22,7 +22,7 @@ function TicketDetails({t,names,people,intelligence}:{t:Ticket;names:Record<stri
   const done=t.checklist.filter(c=>c.done).length
   const ev=[...t.events].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,20)
   return <div className="grid gap-3 border-t border-line p-4">
-      <div className="space-y-3">{open&&<details className="joma-subblock" open><summary>Análise completa</summary><IntelligenceDetails analysis={intelligence}/></details>}<details className="joma-subblock"><summary>Dados da solicitação</summary><dl className="space-y-3"><Info l="Descrição" v={t.description}/><Info l="Impacto no colaborador" v={t.impact}/><Info l="Dependências" v={t.dependencies}/><Info l="Equipamento" v={t.equipment}/><Info l="Departamento" v={t.department}/><Info l="Categoria" v={t.category}/><Info l="Observações" v={t.notes}/>
+      <div className="space-y-3">{open&&<details className="joma-subblock" open><summary>Investigação com Gemini</summary><GeminiTicketAnalysis ticketId={t.id}/></details>}<details className="joma-subblock"><summary>Dados da solicitação</summary><dl className="space-y-3"><Info l="Descrição" v={t.description}/><Info l="Impacto no colaborador" v={t.impact}/><Info l="Dependências" v={t.dependencies}/><Info l="Equipamento" v={t.equipment}/><Info l="Departamento" v={t.department}/><Info l="Categoria" v={t.category}/><Info l="Observações" v={t.notes}/>
         <Info l="Tempo" v={t.est_minutes||t.spent_minutes?`estimado ${t.est_minutes??'—'} min · usado ${t.spent_minutes??'—'} min`:null}/></dl></details></div>
       <div className="space-y-4">
         <details className="joma-subblock"><summary>Checklist {t.checklist.length>0&&<span className="font-normal text-muted">({done}/{t.checklist.length})</span>}</summary>
@@ -63,7 +63,7 @@ export default function TicketCard({t,today,names,people,analysis}:{t:TicketList
         {t.requester_name&&<p className="joma-requester">{t.requester_name}{t.department?' · '+t.department:''}</p>}
         <div className="joma-ticket-dates">{a.needDate?<span>Necessidade <strong>{fmt(a.needDate)}{a.needTime?' '+a.needTime:''}</strong></span>:t.due_date?<span>Prazo <strong>{fmt(t.due_date)}</strong></span>:null}{a.etaDate&&<span>Previsão <strong>{fmt(a.etaDate)}</strong></span>}{a.needDate&&t.due_date&&a.needDate!==t.due_date&&<span>Prazo <strong>{fmt(t.due_date)}</strong></span>}{t.resolved_at&&<span>Concluído {fmt(t.resolved_at.slice(0,10))}</span>}</div>
       </div>
-      {open&&<div className="joma-ticket-diagnosis"><IntelligenceSummary analysis={a} compact/></div>}
+      {open&&<div className="joma-ticket-diagnosis"><p className="text-xs font-semibold">Gemini · Investigação contextual</p><p className="mt-1 text-xs text-muted">Abra os detalhes para investigar este chamado e receber um plano de ação.</p></div>}
       <div className="joma-ticket-actions">
         <button type="button" className={`joma-ticket-command ${panel==='details'?'is-active':''}`} aria-expanded={panel==='details'} aria-controls={`detalhes-${t.id}`} onClick={()=>setPanel(p=>p==='details'?null:'details')}><ChevronDown size={16} className={`joma-chevron ${panel==='details'?'rotate-180':''}`}/>{panel==='details'?'Recolher':'Detalhes'}</button>
         <button type="button" onClick={()=>setPanel(p=>p==='activity'?null:'activity')} aria-expanded={panel==='activity'} aria-controls={`detalhes-${t.id}`} className={`joma-ticket-command ${panel==='activity'?'is-active':''}`}><MessageSquareText size={15}/>Atualizações</button>
