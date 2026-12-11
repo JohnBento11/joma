@@ -9,9 +9,9 @@ import Dock from '@/components/spotify-dock'
 import Palette from '@/components/command-palette'
 type Item=[string,string,React.ElementType]
 const NAV:Record<string,Item[]>={
-  corp:[['','Visão geral',LayoutDashboard],['chamados','Chamados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['inteligencia','Inteligência',BrainCircuit],['gestao','Gestão',ChartNoAxesCombined],['auditoria','Auditoria',ShieldCheck],['piloto','Piloto',Activity],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
+  corp:[['','Meu foco',LayoutDashboard],['chamados','Chamados monitorados',Ticket],['tarefas','Tarefas',CheckSquare],['prazos','Prazos',CalendarClock],['relatorios','Relatórios',BarChart3],['inteligencia','Radar inteligente',BrainCircuit],['gestao','Gestão',ChartNoAxesCombined],['auditoria','Auditoria',ShieldCheck],['piloto','Piloto',Activity],['automacoes','Automações',Zap],['equipe','Equipe',Users]],
   pessoal:[['','Overview',LayoutDashboard],['caderno','Meu caderno',BookOpen],['materias','Matérias',Library],['livros','Livros',BookOpen],['post-its','Post-its',StickyNote],['metas','Metas',Target],['habitos','Hábitos',Repeat],['projetos','Projetos',FolderKanban],['calendario','Calendário',Calendar],['focus','Focus Engine',Timer]]}
-const MOBILE:Record<string,string[]>={corp:['','chamados','tarefas','prazos'],pessoal:['','caderno','metas','focus']}
+const MOBILE:Record<string,string[]>={corp:['','inteligencia','chamados','tarefas'],pessoal:['','caderno','metas','focus']}
 function EnvSwitch({env,id,full,go}:{env:string;id:string;full:boolean;go:(e:string)=>void}){
   return <div className="relative grid grid-cols-2 rounded-lg bg-surface2 p-1">{(['corp','pessoal'] as const).map(e=><button key={e} onClick={()=>go(e)} aria-pressed={env===e} className="relative z-10 py-1.5 text-sm font-medium">
     {env===e&&<motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-md bg-accent" transition={{type:'spring',stiffness:500,damping:38}}/>}
