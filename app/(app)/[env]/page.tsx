@@ -2,10 +2,10 @@ import {notFound} from 'next/navigation'
 import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
-import Link from 'next/link'
-import {CLOSED,PRIO,PRIO_COLOR,loadTicketRows,type Ticket} from '@/lib/tickets'
-import {ANALYSIS_SELECT,analyzeTicketQueue,riskRank,riskKey,operationalDate,type TicketLike} from '@/lib/intelligence'
-import {IntelligenceSummary} from '@/components/ticket-intelligence'
+import {CLOSED,loadTicketRows,type Ticket} from '@/lib/tickets'
+import {ANALYSIS_SELECT,analyzeTicketQueue,riskRank,operationalDate,type TicketLike} from '@/lib/intelligence'
+import AttentionCenter from '@/components/attention-center'
+import {buildAttentionItems} from '@/lib/attention'
 import {addTask,toggleTask} from '@/app/actions'
 type T={id:string;title:string;due_date:string|null;status:string}
 export default async function Overview({params,searchParams}:{params:Promise<{env:string}>;searchParams:Promise<Record<string,string|undefined>>}){
@@ -26,10 +26,7 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const today=now.toLocaleDateString('en-CA',{timeZone:tz})
   const queue=analyzeTicketQueue(active,today)
   const analyzed=active.map(t=>({t,a:queue.get(t.id)!})).sort((x,y)=>riskRank(x.a)-riskRank(y.a)||(operationalDate(x.t,x.a)??'9999').localeCompare(operationalDate(y.t,y.a)??'9999'))
-  const critical=analyzed.filter(x=>x.a.level==='critical')
-  const warning=analyzed.filter(x=>x.a.level==='warning')
-  const unknown=analyzed.filter(x=>riskKey(x.a)==='info')
-  const alerts=analyzed.filter(x=>x.a.level!=='ok').slice(0,3)
+  const attentionItems=buildAttentionItems(analyzed)
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
   const name=prof?.display_name||user.email!.split('@')[0]
   const open=all.filter(t=>t.status==='aberta'),done=all.filter(t=>t.status==='concluida')
@@ -46,17 +43,8 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
       <p className="text-sm text-muted">{now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:tz})} · {env==='corp'?'Corporativo':'Pessoal'}</p></header>
     <Erro msg={sp.erro}/>
 
-    {env==='corp'&&<section className="joma-radar space-y-3 rounded-2xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-accent">Inteligência JOMA · Radar operacional</p><h2 className="mt-1 text-xl font-semibold">O que merece sua atenção</h2></div><Link href="/corp/chamados" className="joma-link text-sm font-semibold text-accent">Ver todos os chamados →</Link></div>
-      {ticketError?<p role="alert" className="joma-insight joma-insight-critical text-sm">Não foi possível consultar os chamados. Atualize a página para obter uma análise confiável.</p>:<>
-      <div className="joma-risk-tabs" role="navigation" aria-label="Consultar riscos">{[{n:active.length,l:'Abertos',risk:''},{n:critical.length,l:'Requerem ação',risk:'critical'},{n:warning.length,l:'Acompanhar',risk:'warning'},{n:unknown.length,l:'Prazo não confirmado',risk:'info'}].map(k=><Link key={k.risk} href={`/corp/chamados?risk=${k.risk}`} className={`joma-risk-tab joma-risk-tab-${k.risk||'all'}`}><span>{k.l}</span><strong>{k.n}</strong></Link>)}</div>
-      {alerts.length?<ul className="joma-radar-list">{alerts.map(({t,a})=><li key={t.id} className="joma-radar-item">
-        <Link href={`/corp/chamados?ticket=${encodeURIComponent(t.id)}#chamado-${t.id}`} className="joma-radar-title joma-link flex flex-wrap items-center gap-2 text-sm font-semibold"><span className="text-xs font-normal text-muted">#{t.number}</span><span>{t.title}</span><span className={`rounded-md px-2 py-0.5 text-[11px] ${PRIO_COLOR[t.priority]??''}`}>{PRIO[t.priority]??t.priority}</span><span className="ml-auto text-xs text-accent">Ver →</span></Link>
-        <IntelligenceSummary analysis={a} compact/>
-      </li>)}</ul>:<p className="rounded-lg bg-surface2 p-3 text-sm text-muted">Nenhum alerta de risco identificado nos chamados carregados. {unknown.length>0?'Há chamados sem data de necessidade confirmada.':'Acompanhe novas atualizações.'}</p>}
-      {critical.length+warning.length>3&&<Link href="/corp/chamados?ord=risco" className="text-sm font-semibold text-accent">Ver mais {critical.length+warning.length-3} chamado(s) que precisam de atenção →</Link>}
-      </>}
-    </section>}
+    {env==='corp'&&<>{ticketError?<p role="alert" className="rounded-xl border border-red-300 p-4 text-sm">Não foi possível consultar os chamados. Nenhum diagnóstico parcial será exibido.</p>:<AttentionCenter items={attentionItems}/>}<details className="rounded-xl border border-line bg-surface p-4"><summary className="cursor-pointer text-sm font-semibold">Ferramentas complementares de organização</summary><p className="mt-2 text-sm text-muted">Tarefas e indicadores são auxiliares; a prioridade do JOMA é direcionar sua atenção aos riscos identificados.</p></details></>}
+    <section className={env==='corp'?'space-y-4 rounded-xl border border-line bg-surface2/30 p-3 sm:p-4':'space-y-4'} aria-label="Organização complementar">
     <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4"><K n={open.length} l="Tarefas abertas"/><K n={hoje.length} l="Para hoje ou atrasadas"/><K n={late} l="Atrasadas" warn/><K n={done.length} l="Concluídas"/></div>
     <form action={addTask.bind(null,env)} className="flex flex-wrap gap-2">
       <input name="title" required placeholder="Nova tarefa" className="min-w-48 flex-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-muted"/>
@@ -65,5 +53,5 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
     <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
       <Sec title="Hoje" items={hoje} empty="Nada vence hoje. Adicione uma tarefa com prazo."/>
       <Sec title="Demais abertas" items={outras} empty="Sem outras tarefas abertas."/>
-      <Sec title="Concluídas" items={done.slice(0,8)} empty="Nenhuma tarefa concluída ainda."/></div></div>
+      <Sec title="Concluídas" items={done.slice(0,8)} empty="Nenhuma tarefa concluída ainda."/></div></section></div>
 }
