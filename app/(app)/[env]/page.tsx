@@ -2,9 +2,8 @@ import {notFound} from 'next/navigation'
 import {Check} from 'lucide-react'
 import {createClient} from '@/lib/supabase/server'
 import Erro from '@/components/erro'
-import Link from 'next/link'
-import {CLOSED,PRIO,PRIO_COLOR,loadTicketRows,type Ticket} from '@/lib/tickets'
-import {ANALYSIS_SELECT,analyzeTicketQueue,riskRank,riskKey,operationalDate,type TicketLike} from '@/lib/intelligence'
+import {CLOSED,loadTicketRows,type Ticket} from '@/lib/tickets'
+import {ANALYSIS_SELECT,analyzeTicketQueue,riskRank,operationalDate,type TicketLike} from '@/lib/intelligence'
 import AttentionCenter from '@/components/attention-center'
 import {buildAttentionItems} from '@/lib/attention'
 import {addTask,toggleTask} from '@/app/actions'
@@ -28,10 +27,6 @@ export default async function Overview({params,searchParams}:{params:Promise<{en
   const queue=analyzeTicketQueue(active,today)
   const analyzed=active.map(t=>({t,a:queue.get(t.id)!})).sort((x,y)=>riskRank(x.a)-riskRank(y.a)||(operationalDate(x.t,x.a)??'9999').localeCompare(operationalDate(y.t,y.a)??'9999'))
   const attentionItems=buildAttentionItems(analyzed)
-  const critical=analyzed.filter(x=>x.a.level==='critical')
-  const warning=analyzed.filter(x=>x.a.level==='warning')
-  const unknown=analyzed.filter(x=>riskKey(x.a)==='info')
-  const alerts=analyzed.filter(x=>x.a.level!=='ok').slice(0,3)
   const h=Number(now.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:tz}))%24
   const name=prof?.display_name||user.email!.split('@')[0]
   const open=all.filter(t=>t.status==='aberta'),done=all.filter(t=>t.status==='concluida')
